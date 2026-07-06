@@ -1,0 +1,48 @@
+{
+  "model": "sonnet",
+  "enabledMcpjsonServers": ["dart"],
+  "permissions": {
+    "allow": [
+      "Bash(fvm *)",
+      "Bash(git init)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(mkdir *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.command // \"\"' | grep -qE '(^|&&|\\|\\||;)[[:space:]]*(flutter|dart)[[:space:]]' && echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"素の flutter/dart コマンドはこの環境では動きません。fvm flutter / fvm dart を使ってください。\"}}' || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath' | { read -r f; case \"$f\" in *.dart) fvm dart format \"$f\";; esac; } 2>/dev/null || true",
+            "timeout": 30,
+            "statusMessage": "dart format 実行中..."
+          },
+          {
+            "type": "command",
+            "command": "f=$(jq -r '.tool_input.file_path // \"\"'); case \"$f\" in *pubspec.yaml) echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"リマインダー: 依存パッケージは path_provider / uuid / desktop_drop / file_selector / audioplayers の5つに固定（開発計画書 §1.2）。dev_dependencies は flutter_test と flutter_lints のみ。これ以外を追加する場合は必ずユーザーに確認すること。\"}}';; esac",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

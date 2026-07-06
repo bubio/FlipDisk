@@ -1,0 +1,74 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## プロジェクトの現状
+
+**実装コードはまだ存在しない。仕様・計画は確定済みで、実装開始待ちの状態。**
+
+必読ドキュメント（優先順）:
+
+1. `docs/dev/FlipDisk_Specification_v2.md` — **仕様の正**。全機能・全決定事項
+2. `docs/dev/FlipDisk_Development_Plan_v1.md` — 実装手順（Phase 0〜7）。実装はこの計画書に従うこと
+3. `docs/dev/FlipDisk_Development_Concept_v1.md` — 背景・思想
+
+## 開発コマンド（fvm 必須）
+
+この環境の Flutter は **fvm 管理**であり、プロジェクトには **3.44.4** が固定されている（`.fvmrc`）。
+`flutter` / `dart` を直接呼ばず、**必ず `fvm flutter` / `fvm dart` を使うこと**
+（`flutter` は対話シェルの alias、`dart` は PATH に存在しないため直接呼ぶと失敗する）。
+
+```bash
+fvm flutter run -d macos          # アプリ実行
+fvm flutter test                  # 全テスト
+fvm flutter test test/services/placeholder_test.dart   # 単一テストファイル
+fvm flutter analyze               # 静的解析（警告ゼロを維持）
+fvm dart format .                 # フォーマット（.dart 編集時はフックが自動実行）
+fvm flutter build macos           # リリースビルド
+```
+
+ハーネス構成（`.claude/settings.json` / `.mcp.json`）:
+
+- `.dart` 編集時に `fvm dart format` が自動適用される（PostToolUse フック）
+- 素の `flutter` / `dart` コマンドはフックが自動ブロックする
+- **Dart MCP サーバー**（`mcp__dart__*`）が使える: analyze / dart fix / ホットリロード / widget inspector / ランタイムエラー取得 / テスト実行。アプリの起動確認やデバッグは Bash より MCP ツールを優先する
+
+## FlipDisk とは
+
+レトロゲーム用の**ゲームライブラリ兼ランチャー**。OpenEmu や Playnite のような統合環境は目指さず、「ゲームを選び、適切なエミュレータで起動する」ことだけに徹する。当面は **Bubilator** の関連ツールとして開発する。
+
+アプリの主役はエミュレータではなく「**ゲームを選ぶ体験**」。一覧クリックではなく、パッケージを少し重ねて表示し、左右キー/ホイールで「パタッ」とケースをめくる感覚の UI を目指す（アプリ名 = Disk を選ぶ + ケースを Flip）。優先順位は 1. 自分が毎日使いたくなる 2. シンプル 3. 起動が速い 4. UI の楽しさ。
+
+## 設計上の最重要制約 — 「実装しないもの」
+
+このプロジェクトの本質はスコープの厳格な絞り込みにある。**以下は第一段階では実装しない。機能追加を提案・実装する前に、この制約に反していないか必ず確認すること。**
+
+- プラグイン / クラウド同期 / ストア連携
+- エミュレータ制御 API（エミュレータとの API 連携は一切行わない）
+- コントローラー管理 / エミュレータ設定管理
+
+第一段階の必須機能は「ゲームライブラリ、パッケージ画像表示、タイトル検索、最近遊んだゲーム、ダブルクリックで起動」のみ。タグ・お気に入り・プレイ時間・スクリーンショット・複数ディスク対応などは「必要になってから」追加する将来案件であり、先回りして実装しない。
+
+## データモデル（第一段階）
+
+意図的に最小限に保つ。フィールドを増やす前に本当に必要か問うこと。
+
+- **Emulator**: Name / Executable / Arguments
+- **Game**: Title / ROM Path / Cover Image / Emulator
+
+## エミュレータ連携（CLI 前提）
+
+各エミュレータは「実行ファイル」と「引数」だけで設定でき、CLI 起動を前提とする。API 連携はしない。
+
+引数は**プレースホルダー方式**で将来のエミュレータ（M88M, XM8, BubiBoy, X88000M 等）へ対応する:
+
+- `{rom}` / `{rom_dir}` / `{rom_name}` / `{save_dir}` / `{working_dir}`
+
+例: `Executable: /Applications/M88M.app`, `Arguments: --disk1 {rom}`。プレースホルダーはこれ以上は必要になってから追加する。
+
+## 技術スタック（確定）
+
+- **Flutter 3.44.4（fvm 固定）/ Dart 3**。対象: macOS (Intel/Apple silicon), Windows (x64/arm64), Linux (x64/arm64)
+- 依存パッケージは開発計画書 §1.2 の 5 つのみ（path_provider / uuid / desktop_drop / file_selector / audioplayers）。**勝手に追加しない**
+- 状態管理は `ChangeNotifier` + `ListenableBuilder` のみ。状態管理パッケージは使わない
+- ディレクトリ構成・フェーズ順序は開発計画書 §1.4 / §2 に固定されている
