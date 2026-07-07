@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import 'models/emulator.dart';
 import 'models/game.dart';
 import 'models/library_data.dart';
+import 'models/param_def.dart';
 import 'services/app_paths.dart';
 import 'services/launcher.dart' as launcher;
 import 'services/library_store.dart';
@@ -74,12 +75,14 @@ class LibraryModel extends ChangeNotifier {
     required String name,
     required String executable,
     required String arguments,
+    List<ParamDef> paramDefs = const [],
   }) async {
     final emulator = Emulator(
       id: _uuid.v4(),
       name: name,
       executable: executable,
       arguments: arguments,
+      paramDefs: paramDefs,
     );
     _data.emulators.add(emulator);
     await _persist();
@@ -102,12 +105,14 @@ class LibraryModel extends ChangeNotifier {
     required String title,
     required String romPath,
     required String emulatorId,
+    Map<String, String> params = const {},
   }) async {
     final game = Game(
       id: _uuid.v4(),
       title: title,
       romPath: romPath,
       emulatorId: emulatorId,
+      params: params,
     );
     _data.games.add(game);
     await _persist();

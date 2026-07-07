@@ -1,10 +1,14 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../../library_model.dart';
+import '../../models/emulator.dart';
 import '../../models/game.dart';
+import '../../models/param_def.dart';
+import '../../services/d88.dart';
 
 /// ゲームの登録・編集ダイアログ（仕様書 §6.2）。
 /// [existingGame] を渡すと編集モードになる。[initialRomPath] / [initialTitle] は
@@ -81,6 +85,13 @@ class _GameDialogState extends State<_GameDialog> {
   String? _emulatorId;
   String? _pendingCoverPath;
 
+  late final Map<String, String> _workingParams;
+  late final Set<String> _userEditedParamKeys;
+  List<D88Bank>? _d88Banks;
+  bool _d88Pending = false;
+  int _d88BanksVersion = 0;
+  int _romAnalysisToken = 0;
+
   @override
   void initState() {
     super.initState();
@@ -88,9 +99,8 @@ class _GameDialogState extends State<_GameDialog> {
     _titleController = TextEditingController(
       text: existing?.title ?? widget.initialTitle ?? '',
     );
-    _romPathController = TextEditingController(
-      text: existing?.romPath ?? widget.initialRomPath ?? '',
-    );
+    final initialRomPath = existing?.romPath ?? widget.initialRomPath ?? '';
+    _romPathController = TextEditingController(text: initialRomPath);
 
     final emulators = widget.model.emulators;
     final existingEmulatorId = existing?.emulatorId;
@@ -100,6 +110,16 @@ class _GameDialogState extends State<_GameDialog> {
     _emulatorId = hasExistingEmulator
         ? existingEmulatorId
         : (emulators.isNotEmpty ? emulators.first.id : null);
+
+    _workingParams = Map<String, String>.from(existing?.params ?? const {});
+    // 編集時に既に保存されている値はユーザーの意思による確定値として扱い、
+    // D88 自動判定で上書きしない（新規登録時は空集合 = 自動判定が常に効く）。
+    _userEditedParamKeys = _workingParams.keys.toSet();
+    _d88Pending = _isD88Path(initialRomPath);
+    _ensureParamValuesForEmulator(_currentEmulator());
+    if (initialRomPath.isNotEmpty) {
+      _refreshD88Banks(initialRomPath);
+    }
   }
 
   @override
@@ -109,10 +129,65 @@ class _GameDialogState extends State<_GameDialog> {
     super.dispose();
   }
 
+  Emulator? _currentEmulator() {
+    final id = _emulatorId;
+    if (id == null) return null;
+    return widget.model.emulatorById(id);
+  }
+
+  bool _isD88Path(String path) => path.toLowerCase().endsWith('.d88');
+
+  /// paramDefs の値を [_workingParams] へ補う。ユーザーが編集した値
+  /// （編集時の既存値・ユーザーが変更した値）は上書きしない
+  /// （仕様書 §5.5: 保持したまま表示しない）。
+  /// bank 型はユーザー未編集である限り、D88 解析結果（[_d88Banks]）の
+  /// 変化に追随して常に再計算する（仕様書 §4.7 の自動判定）。
+  /// 解析中（[_d88Pending]）は確定するまで補完を保留する。
+  void _ensureParamValuesForEmulator(Emulator? emulator) {
+    if (emulator == null) return;
+    var bankIndex = 0;
+    for (final def in emulator.paramDefs) {
+      if (def.type == ParamType.bank) {
+        if (!_userEditedParamKeys.contains(def.key) && !_d88Pending) {
+          final banks = _d88Banks;
+          _workingParams[def.key] = (banks != null && bankIndex < banks.length)
+              ? banks[bankIndex].number.toString()
+              : '';
+        }
+        bankIndex++;
+      } else {
+        _workingParams.putIfAbsent(def.key, () => def.defaultValue);
+      }
+    }
+  }
+
+  Future<void> _refreshD88Banks(String romPath) async {
+    final token = ++_romAnalysisToken;
+    if (!_isD88Path(romPath)) {
+      setState(() {
+        _d88Banks = null;
+        _d88Pending = false;
+        _d88BanksVersion++;
+        _ensureParamValuesForEmulator(_currentEmulator());
+      });
+      return;
+    }
+    setState(() => _d88Pending = true);
+    final banks = await readD88Banks(romPath);
+    if (!mounted || token != _romAnalysisToken) return;
+    setState(() {
+      _d88Banks = banks;
+      _d88Pending = false;
+      _d88BanksVersion++;
+      _ensureParamValuesForEmulator(_currentEmulator());
+    });
+  }
+
   Future<void> _pickRomPath() async {
     final file = await openFile();
     if (file != null) {
       setState(() => _romPathController.text = file.path);
+      unawaited(_refreshD88Banks(file.path));
     }
   }
 
@@ -142,11 +217,13 @@ class _GameDialogState extends State<_GameDialog> {
         title: title,
         romPath: romPath,
         emulatorId: emulatorId,
+        params: _workingParams,
       );
     } else {
       existing.title = title;
       existing.romPath = romPath;
       existing.emulatorId = emulatorId;
+      existing.params = _workingParams;
       await widget.model.updateGame(existing);
       game = existing;
     }
@@ -170,76 +247,105 @@ class _GameDialogState extends State<_GameDialog> {
   Widget build(BuildContext context) {
     final emulators = widget.model.emulators;
     final existingCover = widget.existingGame?.coverImage;
+    final currentEmulator = _currentEmulator();
     return AlertDialog(
       title: Text(widget.existingGame == null ? 'ゲームを追加' : 'ゲームを編集'),
       content: SizedBox(
         width: 400,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              key: const Key('gameTitleField'),
-              controller: _titleController,
-              decoration: const InputDecoration(labelText: 'Title'),
-            ),
-            Row(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.7,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: TextField(
-                    key: const Key('gameRomPathField'),
-                    controller: _romPathController,
-                    decoration: const InputDecoration(labelText: 'ROM Path'),
-                  ),
+                TextField(
+                  key: const Key('gameTitleField'),
+                  controller: _titleController,
+                  decoration: const InputDecoration(labelText: 'Title'),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.folder_open),
-                  onPressed: _pickRomPath,
-                ),
-              ],
-            ),
-            DropdownButtonFormField<String>(
-              key: const Key('gameEmulatorDropdown'),
-              initialValue: _emulatorId,
-              decoration: const InputDecoration(labelText: 'Emulator'),
-              items: [
-                for (final emulator in emulators)
-                  DropdownMenuItem(
-                    value: emulator.id,
-                    child: Text(emulator.name),
-                  ),
-              ],
-              onChanged: (value) => setState(() => _emulatorId = value),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                if (_pendingCoverPath != null)
-                  SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Image.file(
-                      File(_pendingCoverPath!),
-                      fit: BoxFit.cover,
-                    ),
-                  )
-                else if (existingCover != null)
-                  SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Image.file(
-                      File(
-                        '${widget.model.paths.coversDir.path}/$existingCover',
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('gameRomPathField'),
+                        controller: _romPathController,
+                        decoration: const InputDecoration(
+                          labelText: 'ROM Path',
+                        ),
+                        onChanged: (value) => _refreshD88Banks(value.trim()),
                       ),
-                      fit: BoxFit.cover,
                     ),
-                  ),
-                TextButton(
-                  onPressed: _pickCoverImage,
-                  child: const Text('カバー画像を選択'),
+                    IconButton(
+                      icon: const Icon(Icons.folder_open),
+                      onPressed: _pickRomPath,
+                    ),
+                  ],
                 ),
+                DropdownButtonFormField<String>(
+                  key: const Key('gameEmulatorDropdown'),
+                  initialValue: _emulatorId,
+                  decoration: const InputDecoration(labelText: 'Emulator'),
+                  items: [
+                    for (final emulator in emulators)
+                      DropdownMenuItem(
+                        value: emulator.id,
+                        child: Text(emulator.name),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() {
+                    _emulatorId = value;
+                    _ensureParamValuesForEmulator(_currentEmulator());
+                  }),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    if (_pendingCoverPath != null)
+                      SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Image.file(
+                          File(_pendingCoverPath!),
+                          fit: BoxFit.cover,
+                        ),
+                      )
+                    else if (existingCover != null)
+                      SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Image.file(
+                          File(
+                            '${widget.model.paths.coversDir.path}/$existingCover',
+                          ),
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    TextButton(
+                      onPressed: _pickCoverImage,
+                      child: const Text('カバー画像を選択'),
+                    ),
+                  ],
+                ),
+                if (currentEmulator != null &&
+                    currentEmulator.paramDefs.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    '起動パラメータ',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  for (final def in currentEmulator.paramDefs)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: _buildParamField(currentEmulator.id, def),
+                    ),
+                ],
               ],
             ),
-          ],
+          ),
         ),
       ),
       actions: [
@@ -252,5 +358,68 @@ class _GameDialogState extends State<_GameDialog> {
         FilledButton(onPressed: _save, child: const Text('保存')),
       ],
     );
+  }
+
+  Widget _buildParamField(String emulatorId, ParamDef def) {
+    switch (def.type) {
+      case ParamType.choice:
+        return DropdownButtonFormField<String>(
+          key: ValueKey('param_${emulatorId}_${def.key}'),
+          initialValue: _workingParams[def.key] ?? def.defaultValue,
+          decoration: InputDecoration(labelText: def.label),
+          items: [
+            for (final choice in def.choices)
+              DropdownMenuItem(value: choice, child: Text(choice)),
+          ],
+          onChanged: (value) => setState(() {
+            _userEditedParamKeys.add(def.key);
+            _workingParams[def.key] = value ?? def.defaultValue;
+          }),
+        );
+      case ParamType.bank:
+        final banks = _d88Banks;
+        if (banks != null && banks.isNotEmpty) {
+          final currentValue = _workingParams[def.key] ?? '';
+          final validValues = {'', for (final bank in banks) '${bank.number}'};
+          return DropdownButtonFormField<String>(
+            key: ValueKey('param_${emulatorId}_${def.key}_v$_d88BanksVersion'),
+            initialValue: validValues.contains(currentValue)
+                ? currentValue
+                : '',
+            decoration: InputDecoration(labelText: def.label),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('なし（空）')),
+              for (final bank in banks)
+                DropdownMenuItem(
+                  value: '${bank.number}',
+                  child: Text('${bank.number}: ${bank.name}'),
+                ),
+            ],
+            onChanged: (value) => setState(() {
+              _userEditedParamKeys.add(def.key);
+              _workingParams[def.key] = value ?? '';
+            }),
+          );
+        }
+        return TextFormField(
+          key: ValueKey('param_${emulatorId}_${def.key}_v$_d88BanksVersion'),
+          initialValue: _workingParams[def.key] ?? '',
+          decoration: InputDecoration(labelText: def.label),
+          onChanged: (value) {
+            _userEditedParamKeys.add(def.key);
+            _workingParams[def.key] = value;
+          },
+        );
+      case ParamType.text:
+        return TextFormField(
+          key: ValueKey('param_${emulatorId}_${def.key}'),
+          initialValue: _workingParams[def.key] ?? def.defaultValue,
+          decoration: InputDecoration(labelText: def.label),
+          onChanged: (value) {
+            _userEditedParamKeys.add(def.key);
+            _workingParams[def.key] = value;
+          },
+        );
+    }
   }
 }
