@@ -4,7 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## プロジェクトの現状
 
-**実装コードはまだ存在しない。仕様・計画は確定済みで、実装開始待ちの状態。**
+**開発計画書の Phase 0〜7 は実装済み。** 機能追加・変更を行う際も、まず仕様書の
+スコープ制約（下記「実装しないもの」）に反していないかを確認すること。
 
 必読ドキュメント（優先順）:
 
@@ -72,3 +73,18 @@ fvm flutter build macos           # リリースビルド
 - 依存パッケージは開発計画書 §1.2 の 5 つのみ（path_provider / uuid / desktop_drop / file_selector / audioplayers）。**勝手に追加しない**
 - 状態管理は `ChangeNotifier` + `ListenableBuilder` のみ。状態管理パッケージは使わない
 - ディレクトリ構成・フェーズ順序は開発計画書 §1.4 / §2 に固定されている
+
+## アーキテクチャ概要
+
+- `lib/models/`: `Emulator` / `Game` / `LibraryData`。フィールドと `toJson`/`fromJson` のみを持つ
+  データクラス。ロジックは持たない
+- `lib/services/`: I/O とロジック層。`app_paths.dart`（保存先パス解決）/
+  `library_store.dart`（JSON の原子的読み書き）/ `placeholder.dart`（起動引数のプレース
+  ホルダー展開）/ `launcher.dart`（プロセス起動）/ `search.dart`（検索の正規化・ソート比較）
+- `lib/library_model.dart`: 唯一の `ChangeNotifier`。UI から呼ばれる全ての操作
+  （追加・更新・削除・起動・並び替え等）はここを経由し、変更のたびに `library_store` へ即時保存する
+- `lib/ui/`: `shelf/`（Cover Flow 型の棚本体）/ `dialogs/`（ゲーム・エミュレータの登録編集、
+  エラー表示）/ `settings/`（設定ダイアログ）。すべて `LibraryModel` を受け取って表示するだけで、
+  状態は持たせない（`ShelfView` のアニメーション用一時状態を除く）
+- 永続化ファイルの場所（macOS の例。`path_provider` の `getApplicationSupportDirectory()` 基点）:
+  `~/Library/Application Support/com.bubio.flipdisk/library.json`（+ `covers/` / `saves/`）
