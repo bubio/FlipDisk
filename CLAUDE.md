@@ -9,8 +9,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 必読ドキュメント（優先順）:
 
-1. `docs/dev/FlipDisk_Specification_v2.md` — **仕様の正**。全機能・全決定事項
-2. `docs/dev/FlipDisk_Development_Plan_v1.md` — 実装手順（Phase 0〜7）。実装はこの計画書に従うこと
+1. `docs/dev/FlipDisk_Specification_v3.md` — **仕様の正**。全機能・全決定事項（v2 との差分は同書 §10）
+2. `docs/dev/FlipDisk_Development_Plan_v2.md` — 実装手順（Phase 8〜13、v3 対応）。実装はこの計画書に従うこと
+   （Phase 0〜7 の記録は `FlipDisk_Development_Plan_v1.md`）
 3. `docs/dev/FlipDisk_Development_Concept_v1.md` — 背景・思想
 
 ## 開発コマンド（fvm 必須）
