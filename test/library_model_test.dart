@@ -126,6 +126,71 @@ void main() {
     expect(reloaded.games.single.lastPlayedAt, isNotNull);
   });
 
+  test('addGames: 一括追加し、既登録の romPath はスキップして保存は 1 回だけ', () async {
+    final emulator = await model.addEmulator(
+      name: 'TestEcho',
+      executable: '/bin/echo',
+      arguments: '{rom}',
+    );
+    final existing = await model.addGame(
+      title: '既存',
+      romPath: '${tempDir.path}/existing.d88',
+      emulatorId: emulator.id,
+    );
+
+    final result = await model.addGames(
+      emulatorId: emulator.id,
+      entries: [
+        (
+          title: '新規A',
+          romPath: '${tempDir.path}/a.d88',
+          params: <String, String>{},
+        ),
+        (title: '重複', romPath: existing.romPath, params: <String, String>{}),
+        (
+          title: '新規B',
+          romPath: '${tempDir.path}/b.d88',
+          params: {'bank1': '0'},
+        ),
+      ],
+    );
+
+    expect(result.added, 2);
+    expect(result.skipped, 1);
+    expect(model.games, hasLength(3));
+    final gameB = model.games.firstWhere((g) => g.title == '新規B');
+    expect(gameB.params['bank1'], '0');
+
+    final reloaded = await LibraryModel.loadFrom(paths);
+    expect(reloaded.games, hasLength(3));
+  });
+
+  test('addGames: 追加が 0 件なら保存されない（library.json は更新されない）', () async {
+    final emulator = await model.addEmulator(
+      name: 'TestEcho',
+      executable: '/bin/echo',
+      arguments: '{rom}',
+    );
+    final existing = await model.addGame(
+      title: '既存',
+      romPath: '${tempDir.path}/existing.d88',
+      emulatorId: emulator.id,
+    );
+    final libraryFile = paths.libraryFile;
+    final beforeModified = await libraryFile.lastModified();
+
+    final result = await model.addGames(
+      emulatorId: emulator.id,
+      entries: [
+        (title: '重複', romPath: existing.romPath, params: <String, String>{}),
+      ],
+    );
+
+    expect(result.added, 0);
+    expect(result.skipped, 1);
+    expect(await libraryFile.lastModified(), beforeModified);
+  });
+
   test('launchGame は ROM が存在しない場合 romNotFound を返す', () async {
     final emulator = await model.addEmulator(
       name: 'TestEcho',

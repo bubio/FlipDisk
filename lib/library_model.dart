@@ -119,6 +119,39 @@ class LibraryModel extends ChangeNotifier {
     return game;
   }
 
+  /// フォルダ一括取込用の一括追加（仕様書 §4.1.2）。既登録の romPath（完全一致）は
+  /// スキップする。追加が 1 件も無い場合を除き、`_persist()` は最後に 1 回だけ呼ぶ
+  /// （→ 開発計画書 §2 注意点 12）。
+  Future<({int added, int skipped})> addGames({
+    required String emulatorId,
+    required List<({String title, String romPath, Map<String, String> params})>
+    entries,
+  }) async {
+    final existingPaths = _data.games.map((g) => g.romPath).toSet();
+    var added = 0;
+    var skipped = 0;
+    for (final entry in entries) {
+      if (!existingPaths.add(entry.romPath)) {
+        skipped++;
+        continue;
+      }
+      _data.games.add(
+        Game(
+          id: _uuid.v4(),
+          title: entry.title,
+          romPath: entry.romPath,
+          emulatorId: emulatorId,
+          params: entry.params,
+        ),
+      );
+      added++;
+    }
+    if (added > 0) {
+      await _persist();
+    }
+    return (added: added, skipped: skipped);
+  }
+
   Future<void> updateGame(Game game) async {
     final index = _data.games.indexWhere((g) => g.id == game.id);
     if (index == -1) return;

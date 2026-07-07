@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 
 import 'library_model.dart';
+import 'ui/dialogs/bulk_import_dialog.dart';
 import 'ui/dialogs/game_dialog.dart';
 import 'ui/settings/settings_dialog.dart';
 import 'ui/shelf/shelf_view.dart';
@@ -71,6 +74,17 @@ class _LibraryViewState extends State<_LibraryView> {
   Future<void> _handleDrop(DropDoneDetails details) async {
     for (final file in details.files) {
       final path = file.path;
+      // desktop_drop はフォルダも files に入れて渡してくるため、拡張子だけで
+      // 判定せず isDirectory で分岐する（→ 開発計画書 §2 注意点 14）。
+      if (await FileSystemEntity.isDirectory(path)) {
+        if (!mounted) return;
+        await showBulkImportDialog(
+          context: context,
+          model: widget.model,
+          folderPath: path,
+        );
+        continue;
+      }
       final extension = _extensionOf(path);
       if (_imageExtensions.contains(extension)) {
         final selectedId = widget.model.selectedGameId;
