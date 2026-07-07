@@ -61,7 +61,9 @@ Future<void> _pumpHost(
 /// 完了通知がキューされるため、実時間を挟みつつ pump() してフラッシュされるのを
 /// 待つ（test/ui/game_dialog_param_test.dart と同じパターン）。
 Future<void> _waitFor(WidgetTester tester, bool Function() condition) async {
-  for (var i = 0; i < 40; i++) {
+  // フルスイート実行時は他ファイルの flutter_tester プロセスと CPU を奪い合うため、
+  // 単体実行より余裕を持った上限にする（40 回=2秒だと並列実行時に稀に間に合わない）。
+  for (var i = 0; i < 100; i++) {
     if (condition()) return;
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),

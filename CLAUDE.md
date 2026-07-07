@@ -4,7 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## プロジェクトの現状
 
-**開発計画書の Phase 0〜7 は実装済み。** 機能追加・変更を行う際も、まず仕様書の
+**開発計画書の Phase 0〜13 は実装済み**（v3: ゲーム別起動パラメータ / D88 バンク自動判定 /
+フォルダ一括取込 / XM8 実機起動確認）。機能追加・変更を行う際も、まず仕様書の
 スコープ制約（下記「実装しないもの」）に反していないかを確認すること。
 
 必読ドキュメント（優先順）:
@@ -49,14 +50,15 @@ fvm flutter build macos           # リリースビルド
 - エミュレータ制御 API（エミュレータとの API 連携は一切行わない）
 - コントローラー管理 / エミュレータ設定管理
 
-第一段階の必須機能は「ゲームライブラリ、パッケージ画像表示、タイトル検索、最近遊んだゲーム、ダブルクリックで起動」のみ。タグ・お気に入り・プレイ時間・スクリーンショット・複数ディスク対応などは「必要になってから」追加する将来案件であり、先回りして実装しない。
+第一段階の必須機能は「ゲームライブラリ、パッケージ画像表示、タイトル検索、最近遊んだゲーム、ダブルクリックで起動」に、v3 で「フォルダ一括取込」「ゲーム別起動パラメータ（D88 バンク自動判定含む）」を加えたもの。タグ・お気に入り・プレイ時間・メモ・スクリーンショット・RetroAchievements・起動履歴などは「必要になってから」追加する将来案件であり、先回りして実装しない（複数の物理ファイルにまたがるディスクセット管理は将来候補のまま。単一 D88 内の複数ディスクは bank 型パラメータで第一段階の範囲）。
 
-## データモデル（第一段階）
+## データモデル（v3）
 
 意図的に最小限に保つ。フィールドを増やす前に本当に必要か問うこと。
 
-- **Emulator**: Name / Executable / Arguments
-- **Game**: Title / ROM Path / Cover Image / Emulator
+- **Emulator**: Name / Executable / Arguments / `paramDefs`（ゲーム別起動パラメータの定義。
+  `key` / `label` / `type`（choice・text・bank）/ `choices` / `defaultValue`）
+- **Game**: Title / ROM Path / Cover Image / Emulator / `params`（`paramDefs` の key に対する値）
 
 ## エミュレータ連携（CLI 前提）
 
@@ -64,9 +66,14 @@ fvm flutter build macos           # リリースビルド
 
 引数は**プレースホルダー方式**で将来のエミュレータ（M88M, XM8, BubiBoy, X88000M 等）へ対応する:
 
-- `{rom}` / `{rom_dir}` / `{rom_name}` / `{save_dir}` / `{working_dir}`
+- 組み込み 5 種: `{rom}` / `{rom_dir}` / `{rom_name}` / `{save_dir}` / `{working_dir}`
+- エミュレータが `paramDefs` で宣言した任意のキー（例: `{system}` `{bank1}`）。値は
+  ゲームごとの `params`、無ければ `ParamDef.defaultValue` から展開される。トークン内の
+  いずれかのプレースホルダーが空文字列に展開された場合、そのトークンは省略される
+  （仕様書 §7.3）
 
-例: `Executable: /Applications/M88M.app`, `Arguments: --disk1 {rom}`。プレースホルダーはこれ以上は必要になってから追加する。
+例: `Executable: /Applications/XM8.app`, `Arguments: --system {system} --clock {clock} {rom}#{bank1} {rom}#{bank2}`
+（実運用の登録例は仕様書 §8.1 / README を参照）。組み込みプレースホルダーはこれ以上は必要になってから追加する。
 
 ## 技術スタック（確定）
 
@@ -77,15 +84,20 @@ fvm flutter build macos           # リリースビルド
 
 ## アーキテクチャ概要
 
-- `lib/models/`: `Emulator` / `Game` / `LibraryData`。フィールドと `toJson`/`fromJson` のみを持つ
-  データクラス。ロジックは持たない
+- `lib/models/`: `Emulator` / `Game` / `LibraryData` / `ParamDef`。フィールドと `toJson`/`fromJson`
+  のみを持つデータクラス。ロジックは持たない
 - `lib/services/`: I/O とロジック層。`app_paths.dart`（保存先パス解決）/
   `library_store.dart`（JSON の原子的読み書き）/ `placeholder.dart`（起動引数のプレース
-  ホルダー展開）/ `launcher.dart`（プロセス起動）/ `search.dart`（検索の正規化・ソート比較）
+  ホルダー展開 + `paramDefs`/`params` の展開・検証）/ `launcher.dart`（プロセス起動）/
+  `search.dart`（検索の正規化・ソート比較）/ `d88.dart`（D88 ヘッダ解析でバンク数・バンク名を
+  取得。ヘッダのみ読みファイル全体は読まない）/ `bulk_import.dart`（フォルダ一括取込の
+  ファイル列挙・タイトル決定）
 - `lib/library_model.dart`: 唯一の `ChangeNotifier`。UI から呼ばれる全ての操作
-  （追加・更新・削除・起動・並び替え等）はここを経由し、変更のたびに `library_store` へ即時保存する
-- `lib/ui/`: `shelf/`（Cover Flow 型の棚本体）/ `dialogs/`（ゲーム・エミュレータの登録編集、
-  エラー表示）/ `settings/`（設定ダイアログ）。すべて `LibraryModel` を受け取って表示するだけで、
-  状態は持たせない（`ShelfView` のアニメーション用一時状態を除く）
+  （追加・更新・削除・起動・並び替え・一括追加 `addGames` 等）はここを経由し、変更のたびに
+  `library_store` へ即時保存する（`addGames` は一括分をまとめて 1 回だけ保存する）
+- `lib/ui/`: `shelf/`（Cover Flow 型の棚本体）/ `dialogs/`（ゲーム・エミュレータの登録編集
+  ＝ `paramDefs`/params 編集含む、フォルダ一括取込、エラー表示）/ `settings/`（設定ダイアログ）。
+  すべて `LibraryModel` を受け取って表示するだけで、状態は持たせない
+  （`ShelfView` のアニメーション用一時状態を除く）
 - 永続化ファイルの場所（macOS の例。`path_provider` の `getApplicationSupportDirectory()` 基点）:
   `~/Library/Application Support/com.bubio.flipdisk/library.json`（+ `covers/` / `saves/`）
