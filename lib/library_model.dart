@@ -9,6 +9,7 @@ import 'models/library_data.dart';
 import 'services/app_paths.dart';
 import 'services/launcher.dart' as launcher;
 import 'services/library_store.dart';
+import 'services/search.dart';
 
 const _uuid = Uuid();
 
@@ -34,8 +35,21 @@ class LibraryModel extends ChangeNotifier {
 
   AppPaths get paths => _paths;
   List<Emulator> get emulators => List.unmodifiable(_data.emulators);
-  List<Game> get games => List.unmodifiable(_data.games);
   String? get selectedGameId => _data.selectedGameId;
+  SortOrder get sortOrder => _data.sortOrder;
+
+  /// 現在のソート順で並べたゲーム一覧（仕様書 §4.4）。
+  List<Game> get games {
+    final list = List<Game>.from(_data.games)
+      ..sort((a, b) => compareGamesForSort(a, b, _data.sortOrder));
+    return List.unmodifiable(list);
+  }
+
+  Future<void> setSortOrder(SortOrder order) async {
+    if (_data.sortOrder == order) return;
+    _data.sortOrder = order;
+    await _persist();
+  }
 
   Future<void> _persist() async {
     await _store.save(_data);

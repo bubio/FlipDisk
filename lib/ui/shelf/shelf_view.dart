@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 
 import '../../library_model.dart';
 import '../../models/game.dart';
+import '../../models/library_data.dart';
+import '../../services/search.dart';
 import '../dialogs/error_dialog.dart';
 import '../dialogs/game_dialog.dart';
 import 'game_case.dart';
@@ -21,6 +23,7 @@ class ShelfView extends StatefulWidget {
 
 class _ShelfViewState extends State<ShelfView> {
   final FocusNode _focusNode = FocusNode();
+  String _searchQuery = '';
 
   @override
   void dispose() {
@@ -28,8 +31,14 @@ class _ShelfViewState extends State<ShelfView> {
     super.dispose();
   }
 
-  int get _selectedIndex {
+  List<Game> get _filteredGames {
     final games = widget.model.games;
+    if (_searchQuery.isEmpty) return games;
+    return games.where((g) => matchesQuery(g.title, _searchQuery)).toList();
+  }
+
+  int get _selectedIndex {
+    final games = _filteredGames;
     if (games.isEmpty) return -1;
     final id = widget.model.selectedGameId;
     final index = games.indexWhere((g) => g.id == id);
@@ -37,14 +46,14 @@ class _ShelfViewState extends State<ShelfView> {
   }
 
   Future<void> _moveSelection(int delta) async {
-    final games = widget.model.games;
+    final games = _filteredGames;
     if (games.isEmpty) return;
     final newIndex = (_selectedIndex + delta).clamp(0, games.length - 1);
     await widget.model.setSelectedGameId(games[newIndex].id);
   }
 
   Future<void> _moveToEdge({required bool toEnd}) async {
-    final games = widget.model.games;
+    final games = _filteredGames;
     if (games.isEmpty) return;
     await widget.model.setSelectedGameId(
       toEnd ? games.last.id : games.first.id,
@@ -59,10 +68,33 @@ class _ShelfViewState extends State<ShelfView> {
   }
 
   Future<void> _launchSelected() async {
-    final games = widget.model.games;
+    final games = _filteredGames;
     final index = _selectedIndex;
     if (index < 0 || index >= games.length) return;
     await _launch(games[index]);
+  }
+
+  void _clearSearch() {
+    if (_searchQuery.isEmpty) return;
+    setState(() => _searchQuery = '');
+  }
+
+  void _appendToSearch(String character) {
+    setState(() => _searchQuery += character);
+  }
+
+  void _backspaceSearch() {
+    if (_searchQuery.isEmpty) return;
+    setState(
+      () => _searchQuery = _searchQuery.substring(0, _searchQuery.length - 1),
+    );
+  }
+
+  Future<void> _cycleSortOrder() async {
+    final next = widget.model.sortOrder == SortOrder.recentlyPlayed
+        ? SortOrder.title
+        : SortOrder.recentlyPlayed;
+    await widget.model.setSortOrder(next);
   }
 
   Future<void> _showContextMenu(Offset globalPosition, Game game) async {
@@ -109,9 +141,22 @@ class _ShelfViewState extends State<ShelfView> {
       case LogicalKeyboardKey.numpadEnter:
         _launchSelected();
         return KeyEventResult.handled;
-      default:
-        return KeyEventResult.ignored;
+      case LogicalKeyboardKey.escape:
+        _clearSearch();
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.backspace:
+        _backspaceSearch();
+        return KeyEventResult.handled;
     }
+    final character = event.character;
+    if (character != null &&
+        character.isNotEmpty &&
+        !HardwareKeyboard.instance.isControlPressed &&
+        !HardwareKeyboard.instance.isMetaPressed) {
+      _appendToSearch(character);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   void _handlePointerSignal(PointerSignalEvent event) {
@@ -128,7 +173,7 @@ class _ShelfViewState extends State<ShelfView> {
 
   @override
   Widget build(BuildContext context) {
-    final games = widget.model.games;
+    final games = _filteredGames;
     final selectedIndex = _selectedIndex;
 
     return Focus(
@@ -137,19 +182,52 @@ class _ShelfViewState extends State<ShelfView> {
       onKeyEvent: _handleKeyEvent,
       child: Listener(
         onPointerSignal: _handlePointerSignal,
-        child: Column(
+        child: Stack(
           children: [
-            Expanded(child: _buildCoverFlow(games, selectedIndex)),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Text(
-                games[selectedIndex].title,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
+            Column(
+              children: [
+                if (_searchQuery.isNotEmpty) _buildSearchBar(),
+                Expanded(
+                  child: games.isEmpty
+                      ? const Center(child: Text('該当するゲームがありません'))
+                      : _buildCoverFlow(games, selectedIndex),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    games.isEmpty ? '' : games[selectedIndex].title,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                ),
+              ],
             ),
+            Positioned(right: 8, bottom: 8, child: _buildSortToggle()),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Row(
+        children: [
+          const Icon(Icons.search, size: 20),
+          const SizedBox(width: 8),
+          Expanded(child: Text(_searchQuery)),
+          const Text('Esc で解除', style: TextStyle(color: Colors.grey)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSortToggle() {
+    final isRecent = widget.model.sortOrder == SortOrder.recentlyPlayed;
+    return TextButton.icon(
+      onPressed: _cycleSortOrder,
+      icon: Icon(isRecent ? Icons.history : Icons.sort_by_alpha),
+      label: Text(isRecent ? '最近遊んだ順' : 'タイトル順'),
     );
   }
 
