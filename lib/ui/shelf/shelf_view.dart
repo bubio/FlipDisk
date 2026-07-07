@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +13,10 @@ import '../dialogs/error_dialog.dart';
 import '../dialogs/game_dialog.dart';
 import 'game_case.dart';
 
+/// 1 枚あたりのめくり時間（仕様書 §5.2）。
+const _flipDurationPerCard = Duration(milliseconds: 150);
+const _flipDurationMax = Duration(milliseconds: 900);
+
 /// Cover Flow 型の棚（仕様書 §5.1）。中央に選択中ゲームを正面向きで大きく、
 /// 左右に前後のパッケージを重ねて傾けて表示する。
 class ShelfView extends StatefulWidget {
@@ -21,13 +28,40 @@ class ShelfView extends StatefulWidget {
   State<ShelfView> createState() => _ShelfViewState();
 }
 
-class _ShelfViewState extends State<ShelfView> {
+class _ShelfViewState extends State<ShelfView>
+    with SingleTickerProviderStateMixin {
   final FocusNode _focusNode = FocusNode();
+  final AudioPlayer _flipPlayer = AudioPlayer();
   String _searchQuery = '';
+
+  late final AnimationController _flipController;
+  Animation<double> _flipAnimation = const AlwaysStoppedAnimation(0);
+
+  /// 棚の中央位置（アニメーション中は選択インデックスへ連続的に補間される値）。
+  double _animatedCenter = 0;
+
+  /// 直近にアニメーション先として設定した選択インデックス。ソートや検索での
+  /// 絞り込みなど、ユーザー操作以外での選択変化はアニメーションさせず即座に反映する。
+  int _lastAnimatedTarget = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    _flipController = AnimationController(vsync: this)
+      ..addListener(() {
+        setState(() => _animatedCenter = _flipAnimation.value);
+      });
+    _flipPlayer.setPlayerMode(PlayerMode.lowLatency);
+    final index = _selectedIndex;
+    _animatedCenter = index < 0 ? 0 : index.toDouble();
+    _lastAnimatedTarget = index;
+  }
 
   @override
   void dispose() {
     _focusNode.dispose();
+    _flipController.dispose();
+    _flipPlayer.dispose();
     super.dispose();
   }
 
@@ -45,19 +79,52 @@ class _ShelfViewState extends State<ShelfView> {
     return index == -1 ? 0 : index;
   }
 
+  /// [target] へ現在位置から補間するめくりアニメーションを開始する（仕様書 §5.2）。
+  /// 連打時はアニメーション完了を待たず現在位置から新しい目標へ追従する。
+  void _animateCenterTo(int target) {
+    final start = _animatedCenter;
+    _lastAnimatedTarget = target;
+    final distance = (target - start).abs();
+    if (distance < 0.001) return;
+    _flipAnimation = Tween<double>(
+      begin: start,
+      end: target.toDouble(),
+    ).animate(CurvedAnimation(parent: _flipController, curve: Curves.easeOut));
+    final duration = _flipDurationPerCard * distance;
+    _flipController
+      ..duration = duration > _flipDurationMax ? _flipDurationMax : duration
+      ..forward(from: 0);
+    if (widget.model.soundEnabled) {
+      unawaited(_playFlipSound());
+    }
+  }
+
+  Future<void> _playFlipSound() async {
+    try {
+      await _flipPlayer.play(AssetSource('sounds/flip.wav'));
+    } catch (_) {
+      // 効果音が再生できない環境でも操作は継続する。
+    }
+  }
+
+  Future<void> _selectIndex(int index) async {
+    final games = _filteredGames;
+    if (index < 0 || index >= games.length || index == _selectedIndex) return;
+    _animateCenterTo(index);
+    await widget.model.setSelectedGameId(games[index].id);
+  }
+
   Future<void> _moveSelection(int delta) async {
     final games = _filteredGames;
     if (games.isEmpty) return;
     final newIndex = (_selectedIndex + delta).clamp(0, games.length - 1);
-    await widget.model.setSelectedGameId(games[newIndex].id);
+    await _selectIndex(newIndex);
   }
 
   Future<void> _moveToEdge({required bool toEnd}) async {
     final games = _filteredGames;
     if (games.isEmpty) return;
-    await widget.model.setSelectedGameId(
-      toEnd ? games.last.id : games.first.id,
-    );
+    await _selectIndex(toEnd ? games.length - 1 : 0);
   }
 
   Future<void> _launch(Game game) async {
@@ -176,6 +243,13 @@ class _ShelfViewState extends State<ShelfView> {
     final games = _filteredGames;
     final selectedIndex = _selectedIndex;
 
+    // ソート・検索絞り込みなど、ユーザーのめくり操作を介さない選択変化は
+    // アニメーションさせず即座に位置を合わせる。
+    if (selectedIndex >= 0 && selectedIndex != _lastAnimatedTarget) {
+      _animatedCenter = selectedIndex.toDouble();
+      _lastAnimatedTarget = selectedIndex;
+    }
+
     return Focus(
       focusNode: _focusNode,
       autofocus: true,
@@ -190,7 +264,7 @@ class _ShelfViewState extends State<ShelfView> {
                 Expanded(
                   child: games.isEmpty
                       ? const Center(child: Text('該当するゲームがありません'))
-                      : _buildCoverFlow(games, selectedIndex),
+                      : _buildCoverFlow(games, _animatedCenter),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
@@ -231,14 +305,21 @@ class _ShelfViewState extends State<ShelfView> {
     );
   }
 
-  Widget _buildCoverFlow(List<Game> games, int selectedIndex) {
+  Widget _buildCoverFlow(List<Game> games, double center) {
     const cardWidth = 180.0;
     const cardHeight = 250.0;
     const spacing = 100.0;
     const maxSideItems = 8;
 
-    final offsets = [for (var o = -maxSideItems; o <= maxSideItems; o++) o]
-      ..sort((a, b) => b.abs().compareTo(a.abs()));
+    final centerRound = center.round();
+    final indices = [
+      for (
+        var i = centerRound - maxSideItems;
+        i <= centerRound + maxSideItems;
+        i++
+      )
+        if (i >= 0 && i < games.length) i,
+    ]..sort((a, b) => (b - center).abs().compareTo((a - center).abs()));
 
     return Center(
       child: SizedBox(
@@ -248,16 +329,15 @@ class _ShelfViewState extends State<ShelfView> {
           alignment: Alignment.center,
           clipBehavior: Clip.none,
           children: [
-            for (final offset in offsets)
-              if (selectedIndex + offset >= 0 &&
-                  selectedIndex + offset < games.length)
-                _buildCard(
-                  games[selectedIndex + offset],
-                  offset,
-                  cardWidth,
-                  cardHeight,
-                  spacing,
-                ),
+            for (final index in indices)
+              _buildCard(
+                games[index],
+                index,
+                index - center,
+                cardWidth,
+                cardHeight,
+                spacing,
+              ),
           ],
         ),
       ),
@@ -266,17 +346,17 @@ class _ShelfViewState extends State<ShelfView> {
 
   Widget _buildCard(
     Game game,
-    int offset,
+    int index,
+    double offset,
     double width,
     double height,
     double spacing,
   ) {
-    final isCenter = offset == 0;
     final absOffset = offset.abs();
     final translateX = offset * spacing;
-    final angle = isCenter ? 0.0 : (offset > 0 ? -0.55 : 0.55);
-    final scale = isCenter ? 1.0 : (1.0 - 0.1 * absOffset).clamp(0.5, 1.0);
-    final opacity = isCenter ? 1.0 : (1.0 - 0.12 * absOffset).clamp(0.3, 1.0);
+    final angle = -0.55 * offset.clamp(-1.0, 1.0);
+    final scale = (1.0 - 0.1 * absOffset).clamp(0.5, 1.0);
+    final opacity = (1.0 - 0.12 * absOffset).clamp(0.3, 1.0);
 
     return Transform(
       alignment: Alignment.center,
@@ -287,21 +367,21 @@ class _ShelfViewState extends State<ShelfView> {
         ..rotateY(angle),
       child: Opacity(
         opacity: opacity,
-        child: GestureDetector(
-          onTap: () => widget.model.setSelectedGameId(game.id),
-          onDoubleTap: () async {
-            if (!isCenter) {
-              await widget.model.setSelectedGameId(game.id);
-            }
-            await _launch(game);
-          },
-          onSecondaryTapDown: (details) =>
-              _showContextMenu(details.globalPosition, game),
-          child: GameCase(
-            model: widget.model,
-            game: game,
-            width: width,
-            height: height,
+        child: RepaintBoundary(
+          child: GestureDetector(
+            onTap: () => _selectIndex(index),
+            onDoubleTap: () async {
+              await _selectIndex(index);
+              await _launch(game);
+            },
+            onSecondaryTapDown: (details) =>
+                _showContextMenu(details.globalPosition, game),
+            child: GameCase(
+              model: widget.model,
+              game: game,
+              width: width,
+              height: height,
+            ),
           ),
         ),
       ),

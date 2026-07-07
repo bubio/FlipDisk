@@ -37,6 +37,7 @@ class LibraryModel extends ChangeNotifier {
   List<Emulator> get emulators => List.unmodifiable(_data.emulators);
   String? get selectedGameId => _data.selectedGameId;
   SortOrder get sortOrder => _data.sortOrder;
+  bool get soundEnabled => _data.soundEnabled;
 
   /// 現在のソート順で並べたゲーム一覧（仕様書 §4.4）。
   List<Game> get games {
@@ -48,6 +49,12 @@ class LibraryModel extends ChangeNotifier {
   Future<void> setSortOrder(SortOrder order) async {
     if (_data.sortOrder == order) return;
     _data.sortOrder = order;
+    await _persist();
+  }
+
+  Future<void> setSoundEnabled(bool enabled) async {
+    if (_data.soundEnabled == enabled) return;
+    _data.soundEnabled = enabled;
     await _persist();
   }
 

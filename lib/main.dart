@@ -2,8 +2,8 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 
 import 'library_model.dart';
-import 'ui/dialogs/emulator_manager_dialog.dart';
 import 'ui/dialogs/game_dialog.dart';
+import 'ui/settings/settings_dialog.dart';
 import 'ui/shelf/shelf_view.dart';
 
 void main() {
@@ -97,10 +97,9 @@ class _LibraryViewState extends State<_LibraryView> {
         title: const Text('FlipDisk'),
         actions: [
           IconButton(
-            tooltip: 'エミュレータ管理',
-            icon: const Icon(Icons.settings_applications),
-            onPressed: () =>
-                showEmulatorManagerDialog(context: context, model: model),
+            tooltip: '設定',
+            icon: const Icon(Icons.settings),
+            onPressed: () => showSettingsDialog(context: context, model: model),
           ),
           IconButton(
             tooltip: 'ゲームを追加',
