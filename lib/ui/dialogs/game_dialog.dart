@@ -27,6 +27,37 @@ Future<void> showGameDialog({
   );
 }
 
+/// 確認ダイアログを表示したうえで [game] を削除する。棚 UI の右クリック
+/// メニューと編集ダイアログの「削除」ボタンの両方から使う。
+Future<bool> confirmAndDeleteGame(
+  BuildContext context,
+  LibraryModel model,
+  Game game,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('ゲームを削除'),
+      content: Text('「${game.title}」を削除しますか？'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('キャンセル'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('削除'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed == true) {
+    await model.deleteGame(game.id);
+    return true;
+  }
+  return false;
+}
+
 class _GameDialog extends StatefulWidget {
   const _GameDialog({
     required this.model,
@@ -131,27 +162,8 @@ class _GameDialogState extends State<_GameDialog> {
   Future<void> _delete() async {
     final existing = widget.existingGame;
     if (existing == null) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('ゲームを削除'),
-        content: Text('「${existing.title}」を削除しますか？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('キャンセル'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('削除'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      await widget.model.deleteGame(existing.id);
-      if (mounted) Navigator.of(context).pop();
-    }
+    final deleted = await confirmAndDeleteGame(context, widget.model, existing);
+    if (deleted && mounted) Navigator.of(context).pop();
   }
 
   @override

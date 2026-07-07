@@ -1,13 +1,10 @@
-import 'dart:io';
-
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 
 import 'library_model.dart';
-import 'models/game.dart';
 import 'ui/dialogs/emulator_manager_dialog.dart';
-import 'ui/dialogs/error_dialog.dart';
 import 'ui/dialogs/game_dialog.dart';
+import 'ui/shelf/shelf_view.dart';
 
 void main() {
   runApp(const FlipDiskApp());
@@ -92,13 +89,6 @@ class _LibraryViewState extends State<_LibraryView> {
     }
   }
 
-  Future<void> _launch(Game game) async {
-    final result = await widget.model.launchGame(game);
-    if (!result.isSuccess && mounted) {
-      await showLaunchErrorDialog(context, result);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final model = widget.model;
@@ -124,61 +114,12 @@ class _LibraryViewState extends State<_LibraryView> {
         child: ListenableBuilder(
           listenable: model,
           builder: (context, _) {
-            final games = model.games;
-            if (games.isEmpty) {
+            if (model.games.isEmpty) {
               return const Center(child: Text('ROM ファイルをドラッグ&ドロップして登録してください'));
             }
-            return ListView.builder(
-              itemCount: games.length,
-              itemBuilder: (context, index) {
-                final game = games[index];
-                final isSelected = model.selectedGameId == game.id;
-                return GestureDetector(
-                  onDoubleTap: () => _launch(game),
-                  child: ListTile(
-                    selected: isSelected,
-                    leading: _CoverThumbnail(model: model, game: game),
-                    title: Text(game.title),
-                    subtitle: Text(game.romPath),
-                    onTap: () => model.setSelectedGameId(game.id),
-                    onLongPress: () => showGameDialog(
-                      context: context,
-                      model: model,
-                      existingGame: game,
-                    ),
-                  ),
-                );
-              },
-            );
+            return ShelfView(model: model);
           },
         ),
-      ),
-    );
-  }
-}
-
-class _CoverThumbnail extends StatelessWidget {
-  const _CoverThumbnail({required this.model, required this.game});
-
-  final LibraryModel model;
-  final Game game;
-
-  @override
-  Widget build(BuildContext context) {
-    final coverImage = game.coverImage;
-    if (coverImage == null) {
-      return const SizedBox(
-        width: 40,
-        height: 40,
-        child: ColoredBox(color: Colors.black12),
-      );
-    }
-    return SizedBox(
-      width: 40,
-      height: 40,
-      child: Image.file(
-        File('${model.paths.coversDir.path}/$coverImage'),
-        fit: BoxFit.cover,
       ),
     );
   }
