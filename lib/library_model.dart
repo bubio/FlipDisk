@@ -1,0 +1,171 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
+
+import 'models/emulator.dart';
+import 'models/game.dart';
+import 'models/library_data.dart';
+import 'services/app_paths.dart';
+import 'services/launcher.dart' as launcher;
+import 'services/library_store.dart';
+
+const _uuid = Uuid();
+
+/// アプリ全体の状態を保持する ChangeNotifier。変更のたびに即時保存する
+/// （仕様書 §6.3）。
+class LibraryModel extends ChangeNotifier {
+  LibraryModel._(this._paths, this._store, this._data);
+
+  final AppPaths _paths;
+  final LibraryStore _store;
+  final LibraryData _data;
+
+  static Future<LibraryModel> load() async {
+    return loadFrom(await AppPaths.resolve());
+  }
+
+  /// [paths] を指定して読み込む。テストから任意のディレクトリを指すために使う。
+  static Future<LibraryModel> loadFrom(AppPaths paths) async {
+    final store = LibraryStore(paths);
+    final result = await store.load();
+    return LibraryModel._(paths, store, result.data);
+  }
+
+  AppPaths get paths => _paths;
+  List<Emulator> get emulators => List.unmodifiable(_data.emulators);
+  List<Game> get games => List.unmodifiable(_data.games);
+  String? get selectedGameId => _data.selectedGameId;
+
+  Future<void> _persist() async {
+    await _store.save(_data);
+    notifyListeners();
+  }
+
+  Emulator? emulatorById(String id) {
+    for (final emulator in _data.emulators) {
+      if (emulator.id == id) return emulator;
+    }
+    return null;
+  }
+
+  Future<Emulator> addEmulator({
+    required String name,
+    required String executable,
+    required String arguments,
+  }) async {
+    final emulator = Emulator(
+      id: _uuid.v4(),
+      name: name,
+      executable: executable,
+      arguments: arguments,
+    );
+    _data.emulators.add(emulator);
+    await _persist();
+    return emulator;
+  }
+
+  Future<void> updateEmulator(Emulator emulator) async {
+    final index = _data.emulators.indexWhere((e) => e.id == emulator.id);
+    if (index == -1) return;
+    _data.emulators[index] = emulator;
+    await _persist();
+  }
+
+  Future<void> deleteEmulator(String id) async {
+    _data.emulators.removeWhere((e) => e.id == id);
+    await _persist();
+  }
+
+  Future<Game> addGame({
+    required String title,
+    required String romPath,
+    required String emulatorId,
+  }) async {
+    final game = Game(
+      id: _uuid.v4(),
+      title: title,
+      romPath: romPath,
+      emulatorId: emulatorId,
+    );
+    _data.games.add(game);
+    await _persist();
+    return game;
+  }
+
+  Future<void> updateGame(Game game) async {
+    final index = _data.games.indexWhere((g) => g.id == game.id);
+    if (index == -1) return;
+    _data.games[index] = game;
+    await _persist();
+  }
+
+  Future<void> deleteGame(String id) async {
+    final index = _data.games.indexWhere((g) => g.id == id);
+    if (index == -1) return;
+    final game = _data.games[index];
+    final coverImage = game.coverImage;
+    if (coverImage != null) {
+      final coverFile = File('${_paths.coversDir.path}/$coverImage');
+      if (await coverFile.exists()) {
+        await coverFile.delete();
+      }
+    }
+    _data.games.removeAt(index);
+    if (_data.selectedGameId == id) {
+      _data.selectedGameId = null;
+    }
+    await _persist();
+  }
+
+  /// [sourceFilePath] を `covers/<game.id>.<ext>` へコピーし、ゲームへ紐付ける。
+  Future<void> setCoverImage(String gameId, String sourceFilePath) async {
+    final index = _data.games.indexWhere((g) => g.id == gameId);
+    if (index == -1) return;
+    final game = _data.games[index];
+
+    final dotIndex = sourceFilePath.lastIndexOf('.');
+    final extension = dotIndex == -1 ? '' : sourceFilePath.substring(dotIndex);
+    final fileName = '${game.id}$extension';
+
+    final oldCover = game.coverImage;
+    final destFile = File('${_paths.coversDir.path}/$fileName');
+    await File(sourceFilePath).copy(destFile.path);
+
+    if (oldCover != null && oldCover != fileName) {
+      final oldFile = File('${_paths.coversDir.path}/$oldCover');
+      if (await oldFile.exists()) {
+        await oldFile.delete();
+      }
+    }
+
+    game.coverImage = fileName;
+    await _persist();
+  }
+
+  Future<void> setSelectedGameId(String? id) async {
+    if (_data.selectedGameId == id) return;
+    _data.selectedGameId = id;
+    await _persist();
+  }
+
+  Future<launcher.LaunchResult> launchGame(Game game) async {
+    final emulator = emulatorById(game.emulatorId);
+    if (emulator == null) {
+      return const launcher.LaunchResult.failure(
+        launcher.LaunchFailureReason.executableNotFound,
+        '',
+      );
+    }
+    final result = await launcher.launchGame(
+      game: game,
+      emulator: emulator,
+      paths: _paths,
+    );
+    if (result.isSuccess) {
+      game.lastPlayedAt = DateTime.now();
+      await _persist();
+    }
+    return result;
+  }
+}
