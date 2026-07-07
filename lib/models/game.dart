@@ -7,7 +7,8 @@ class Game {
     this.coverImage,
     required this.emulatorId,
     this.lastPlayedAt,
-  });
+    Map<String, String>? params,
+  }) : params = params ?? {};
 
   String id;
   String title;
@@ -15,6 +16,7 @@ class Game {
   String? coverImage;
   String emulatorId;
   DateTime? lastPlayedAt;
+  Map<String, String> params;
 
   factory Game.fromJson(Map<String, dynamic> json) {
     return Game(
@@ -26,6 +28,9 @@ class Game {
       lastPlayedAt: json['lastPlayedAt'] == null
           ? null
           : DateTime.parse(json['lastPlayedAt'] as String),
+      params: (json['params'] as Map<String, dynamic>? ?? const {}).map(
+        (k, v) => MapEntry(k, v as String),
+      ),
     );
   }
 
@@ -37,6 +42,7 @@ class Game {
       'coverImage': coverImage,
       'emulatorId': emulatorId,
       'lastPlayedAt': lastPlayedAt?.toIso8601String(),
+      'params': params,
     };
   }
 }

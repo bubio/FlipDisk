@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flipdisk/models/emulator.dart';
 import 'package:flipdisk/models/game.dart';
 import 'package:flipdisk/models/library_data.dart';
+import 'package:flipdisk/models/param_def.dart';
 import 'package:flipdisk/services/app_paths.dart';
 import 'package:flipdisk/services/library_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,6 +65,83 @@ void main() {
       expect(json['lastPlayedAt'], isNull);
       final restored = Game.fromJson(json);
       expect(restored.toJson(), equals(json));
+    });
+
+    test('Emulator: paramDefs を含めて往復一致', () {
+      final emulator = Emulator(
+        id: 'e1',
+        name: 'XM8',
+        executable: '/Applications/XM8.app',
+        arguments:
+            '--system {system} --clock {clock} {rom}#{bank1} {rom}#{bank2}',
+        paramDefs: [
+          ParamDef(
+            key: 'system',
+            label: 'BASIC モード',
+            type: ParamType.choice,
+            choices: ['V1S', 'V1H', 'V2', 'N'],
+            defaultValue: 'V2',
+          ),
+          ParamDef(
+            key: 'bank1',
+            label: 'ドライブ1 バンク',
+            type: ParamType.bank,
+            defaultValue: '0',
+          ),
+        ],
+      );
+      final json = emulator.toJson();
+      final restored = Emulator.fromJson(json);
+      expect(restored.toJson(), equals(json));
+    });
+
+    test('Emulator: v2 形式 JSON（paramDefs 無し）は空配列になる', () {
+      final json = {
+        'id': 'e1',
+        'name': 'Bubilator',
+        'executable': '/Applications/Bubilator.app',
+        'arguments': '--disk1 {rom}',
+      };
+      final restored = Emulator.fromJson(json);
+      expect(restored.paramDefs, isEmpty);
+    });
+
+    test('ParamDef: type に未知の文字列が入っていても text にフォールバックする', () {
+      final json = {
+        'key': 'foo',
+        'label': 'Foo',
+        'type': 'unknown_type',
+        'choices': <String>[],
+        'defaultValue': '',
+      };
+      final restored = ParamDef.fromJson(json);
+      expect(restored.type, equals(ParamType.text));
+    });
+
+    test('Game: params を含めて往復一致', () {
+      final game = Game(
+        id: 'g1',
+        title: 'アークス２',
+        romPath: '/roms/games/arcus2.d88',
+        emulatorId: 'e1',
+        params: {'system': 'V2', 'bank1': '0', 'bank2': '1'},
+      );
+      final json = game.toJson();
+      final restored = Game.fromJson(json);
+      expect(restored.toJson(), equals(json));
+    });
+
+    test('Game: v2 形式 JSON（params 無し）は空 Map になる', () {
+      final json = {
+        'id': 'g1',
+        'title': 'Ys',
+        'romPath': '/roms/Ys.d88',
+        'coverImage': null,
+        'emulatorId': 'e1',
+        'lastPlayedAt': null,
+      };
+      final restored = Game.fromJson(json);
+      expect(restored.params, isEmpty);
     });
 
     test('LibraryData: ネストしたリストを含めて一致', () {
