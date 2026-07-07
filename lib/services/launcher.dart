@@ -47,6 +47,7 @@ Future<LaunchResult> launchGame({
     arguments: emulator.arguments,
     game: game,
     paths: paths,
+    paramDefs: emulator.paramDefs,
   );
   final workingDir = File(game.romPath).absolute.parent.path;
 
