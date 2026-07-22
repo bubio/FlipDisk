@@ -82,6 +82,11 @@ class _GameDialog extends StatefulWidget {
 class _GameDialogState extends State<_GameDialog> {
   late final TextEditingController _titleController;
   late final TextEditingController _romPathController;
+  late final TextEditingController _publisherController;
+  late final TextEditingController _genreController;
+  late final TextEditingController _releaseYearController;
+  late final TextEditingController _releaseMonthController;
+  late final TextEditingController _overviewController;
   String? _emulatorId;
   String? _pendingCoverPath;
 
@@ -101,6 +106,17 @@ class _GameDialogState extends State<_GameDialog> {
     );
     final initialRomPath = existing?.romPath ?? widget.initialRomPath ?? '';
     _romPathController = TextEditingController(text: initialRomPath);
+    _publisherController = TextEditingController(
+      text: existing?.publisher ?? '',
+    );
+    _genreController = TextEditingController(text: existing?.genre ?? '');
+    _releaseYearController = TextEditingController(
+      text: existing?.releaseYear?.toString() ?? '',
+    );
+    _releaseMonthController = TextEditingController(
+      text: existing?.releaseMonth?.toString() ?? '',
+    );
+    _overviewController = TextEditingController(text: existing?.overview ?? '');
 
     final emulators = widget.model.emulators;
     final existingEmulatorId = existing?.emulatorId;
@@ -126,6 +142,11 @@ class _GameDialogState extends State<_GameDialog> {
   void dispose() {
     _titleController.dispose();
     _romPathController.dispose();
+    _publisherController.dispose();
+    _genreController.dispose();
+    _releaseYearController.dispose();
+    _releaseMonthController.dispose();
+    _overviewController.dispose();
     super.dispose();
   }
 
@@ -210,6 +231,14 @@ class _GameDialogState extends State<_GameDialog> {
       return;
     }
 
+    // メタデータ（すべて任意）。空欄は null として保存する。
+    String? textOrNull(String v) => v.trim().isEmpty ? null : v.trim();
+    final publisher = textOrNull(_publisherController.text);
+    final genre = textOrNull(_genreController.text);
+    final overview = textOrNull(_overviewController.text);
+    final releaseYear = int.tryParse(_releaseYearController.text.trim());
+    final releaseMonth = int.tryParse(_releaseMonthController.text.trim());
+
     final existing = widget.existingGame;
     Game game;
     if (existing == null) {
@@ -218,12 +247,22 @@ class _GameDialogState extends State<_GameDialog> {
         romPath: romPath,
         emulatorId: emulatorId,
         params: _workingParams,
+        publisher: publisher,
+        genre: genre,
+        releaseYear: releaseYear,
+        releaseMonth: releaseMonth,
+        overview: overview,
       );
     } else {
       existing.title = title;
       existing.romPath = romPath;
       existing.emulatorId = emulatorId;
       existing.params = _workingParams;
+      existing.publisher = publisher;
+      existing.genre = genre;
+      existing.releaseYear = releaseYear;
+      existing.releaseMonth = releaseMonth;
+      existing.overview = overview;
       await widget.model.updateGame(existing);
       game = existing;
     }
@@ -299,6 +338,46 @@ class _GameDialogState extends State<_GameDialog> {
                     _emulatorId = value;
                     _ensureParamValuesForEmulator(_currentEmulator());
                   }),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  key: const Key('gamePublisherField'),
+                  controller: _publisherController,
+                  decoration: const InputDecoration(labelText: '発売元'),
+                ),
+                TextField(
+                  key: const Key('gameGenreField'),
+                  controller: _genreController,
+                  decoration: const InputDecoration(labelText: 'ジャンル'),
+                ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('gameReleaseYearField'),
+                        controller: _releaseYearController,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: '発売年'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        key: const Key('gameReleaseMonthField'),
+                        controller: _releaseMonthController,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: '発売月'),
+                      ),
+                    ),
+                  ],
+                ),
+                TextField(
+                  key: const Key('gameOverviewField'),
+                  controller: _overviewController,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(labelText: '概要'),
                 ),
                 const SizedBox(height: 8),
                 Row(

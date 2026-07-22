@@ -43,15 +43,32 @@ Future<LaunchResult> launchGame({
     return LaunchResult.failure(LaunchFailureReason.romNotFound, game.romPath);
   }
 
-  final args = await expandArguments(
-    arguments: emulator.arguments,
-    game: game,
-    paths: paths,
-    paramDefs: emulator.paramDefs,
-  );
-  final workingDir = File(game.romPath).absolute.parent.path;
-
   try {
+    // URL 起動モード（カスタム URL スキーム対応）。`arguments` を URL テンプレート
+    // として展開し、OS の URL ハンドラ経由で起動する。generic な arguments
+    // テンプレート + 手エンコードだと日本語・スペース混じりのパス（PC-88 ゲームでは
+    // 常態）が壊れるため、`buildLaunchUrl` が展開値のみ `%20` 準拠でエンコードする。
+    // FlipDisk 本体は特定スキーム（bubilator88 等）を一切知らず、Emulator の
+    // 登録（launchMode=url + テンプレート）だけで対応する（仕様書 §8.2）。
+    if (emulator.launchMode == LaunchMode.url) {
+      final url = await buildLaunchUrl(
+        template: emulator.arguments,
+        game: game,
+        paths: paths,
+        paramDefs: emulator.paramDefs,
+      );
+      await _openUrl(url);
+      return const LaunchResult.success();
+    }
+
+    final args = await expandArguments(
+      arguments: emulator.arguments,
+      game: game,
+      paths: paths,
+      paramDefs: emulator.paramDefs,
+    );
+    final workingDir = File(game.romPath).absolute.parent.path;
+
     if (Platform.isMacOS && executablePath.endsWith('.app')) {
       await Process.start('open', ['-a', executablePath, '--args', ...args]);
     } else {
@@ -68,5 +85,18 @@ Future<LaunchResult> launchGame({
       LaunchFailureReason.processStartFailed,
       executablePath,
     );
+  }
+}
+
+/// 展開済み [url] を OS の URL ハンドラで開く。macOS が第一ターゲット
+/// （仕様書 §8）。Windows / Linux は各 OS の標準オープナへ委譲する。
+Future<void> _openUrl(String url) async {
+  if (Platform.isMacOS) {
+    await Process.start('open', [url]);
+  } else if (Platform.isWindows) {
+    // cmd の start は第 1 引数をウィンドウタイトルと解釈するため空文字を置く。
+    await Process.start('cmd', ['/c', 'start', '', url]);
+  } else {
+    await Process.start('xdg-open', [url]);
   }
 }

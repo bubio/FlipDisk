@@ -248,7 +248,8 @@ Cover Flow 型の一列レイアウト。メイン画面はこの棚 1 枚のみ
 | id | 文字列 (UUID) | 内部参照用 |
 | name | 文字列 | 表示名 |
 | executable | 文字列 | 実行ファイルのパス |
-| arguments | 文字列 | 起動引数（プレースホルダー可） |
+| arguments | 文字列 | 起動引数（プレースホルダー可）。`launchMode` が `url` のときは URL テンプレート |
+| launchMode | `commandLine` / `url` | 【v3.1 新規】起動方式。既定 `commandLine`。`url` はカスタム URL スキーム起動（§8.2）。後方互換: 未設定は `commandLine` |
 | paramDefs | ParamDef の配列 | 【v3 新規】ゲーム別起動パラメータの定義。空配列可 |
 
 ### 6.2 Game
@@ -258,10 +259,20 @@ Cover Flow 型の一列レイアウト。メイン画面はこの棚 1 枚のみ
 | id | 文字列 (UUID) | 内部参照用 |
 | title | 文字列 | タイトル |
 | romPath | 文字列 | ROM ファイルのパス |
-| coverImage | 文字列 or null | `covers/` 内のファイル名 |
+| coverImage | 文字列 or null | `covers/` 内のファイル名（＝「画像」メタデータ） |
 | emulatorId | 文字列 | 使用する Emulator の id |
 | lastPlayedAt | 日時 or null | 最終起動日時（F-4 用） |
+| publisher | 文字列 or null | 【v3.1 新規】発売元。任意 |
+| genre | 文字列 or null | 【v3.1 新規】ジャンル。任意 |
+| releaseYear | 整数 or null | 【v3.1 新規】発売年。任意 |
+| releaseMonth | 整数 or null | 【v3.1 新規】発売月。任意 |
+| overview | 文字列 or null | 【v3.1 新規】概要。任意 |
 | params | Map<文字列, 文字列> | 【v3 新規】起動パラメータの値。キーは ParamDef.key。空 Map 可 |
+
+> 【v3.1】メタデータ（発売元 / ジャンル / 発売年月 / 概要）はすべて任意で、登録・
+> 編集ダイアログのテキスト欄から入力する。「画像」は既存の `coverImage` が担う
+> （画像フィールドは増やさない）。年・月は `int.tryParse` で読み、空欄は null。
+> 後方互換: 旧形式の `library.json` はこれらを null として読む。
 
 ### 6.3 ParamDef【v3 新規】
 
@@ -326,6 +337,13 @@ v2 と同一（単一 JSON `library.json` + `covers/`、変更のたび原子的
 > なる引数（`--foo {bar}`）で省略が必要な場合は、空になり得ない `choice` を
 > 使うか、`--foo={bar}` のように 1 トークンにまとめる。
 
+### 7.4 URL 起動モードの展開【v3.1 新規】
+
+`launchMode=url` の場合は、上記のトークン分割ではなく `buildLaunchUrl` により
+URL テンプレートとして展開する（クエリ値の percent-encoding、クエリ単位の
+空値省略）。詳細は §8.2 を参照。同じ組み込みプレースホルダー・paramDefs・
+未知プレースホルダーのエラー規則を共有する。
+
 ---
 
 ## 8. エミュレータ対応【v3 変更】
@@ -369,6 +387,58 @@ paramDefs:
   （エミュレータ固有の知識をコードに持ち込まないため。必要になったら
   「登録例のコピー&ペースト」で足りる）。
 
+### 8.2 カスタム URL スキーム起動【v3.1 新規】【決定】
+
+エミュレータによっては CLI 引数ではなく **カスタム URL スキーム**（例:
+Bubilator88 の `bubilator88://boot?...`）で「単一インスタンスへのディスク差し替え
+起動」を受け付ける。これに対応するため、Emulator に **起動方式 `launchMode`**
+（`commandLine` / `url`）を持たせる。
+
+- **FlipDisk 本体は特定スキーム（bubilator88 等）を一切知らない。** ユーザーが
+  Emulator 登録時に `launchMode=url` を選び、`arguments` に URL テンプレートを書く。
+  これは XM8 の `--system {system}` を汎用 `paramDefs` で表現したのと同じ思想
+  （エミュレータ固有コードを書かない）。
+- **展開規則**（`buildLaunchUrl`, 仕様書 §7 の拡張）:
+  1. `?` より前（`scheme://host/path`）はエンコードせずプレースホルダー展開する。
+  2. `?` より後ろは `&` でクエリ要素に分割し、各要素内の**プレースホルダー値のみ**を
+     `Uri.encodeComponent`（RFC 3986, 空白は `%20`）でエンコードする。
+  3. クエリ要素内のいずれかのプレースホルダーが空に展開された場合、その要素ごと
+     省略する（空値トークン省略の §7.3 をクエリ単位に適用。例: `disk1={disk1}` は
+     disk1 が空なら drive 1 未使用として消える）。
+  4. 未知のプレースホルダーはエラー（§7.3-4 と同じ）。
+- **`%20`（`+` ではない）が要点**: 受け側（Bubilator88 の `URLComponents.queryItems`）
+  は `application/x-www-form-urlencoded` の `+`→空白変換をしないため、`+` を使うと
+  スペース入りパス（PC-88 では常態）が壊れる。FlipDisk 単体のラウンドトリップ
+  テストでは検出できない越境バグなので、展開値は必ず `%20` でエンコードする。
+- 起動は OS の URL ハンドラに委譲する（macOS: `open <url>`、Windows: `start`、
+  Linux: `xdg-open`）。executable / ROM Path の存在チェックは CLI 経路と共通。
+
+#### Bubilator88 の標準登録例（リファレンス設定）
+
+Bubilator88 の URL 仕様は `Bubilator88/docs/URL_SCHEME.md` を参照
+（`bubilator88://boot?disk0=<path>&bank0=<n>&disk1=<path>&bank1=<n>&system=<sys>&clock=<clk>`）。
+
+| 項目 | 値 |
+|---|---|
+| Name | Bubilator88 |
+| Executable | `/Applications/Bubilator88.app` |
+| launchMode | `url` |
+| Arguments | `bubilator88://boot?disk0={rom}&bank0={bank0}&disk1={disk1}&bank1={bank1}&system={system}&clock={clock}` |
+
+paramDefs:
+
+| key | label | type | choices | defaultValue |
+|---|---|---|---|---|
+| bank0 | ドライブ0 バンク | bank | — | （空。D88 自動判定で 0） |
+| disk1 | ドライブ1 ディスク | text | — | （空。指定時のみ drive 1 使用） |
+| bank1 | ドライブ1 バンク | bank | — | （空） |
+| system | BASIC モード | choice | V1S \| V1H \| V2 \| N | V2 |
+| clock | CPU クロック | choice | 4 \| 8 | 4 |
+
+- bank/disk1 の既定値を空にすることで、未指定のクエリは空値トークン省略で
+  丸ごと消える（`disk1` 空 = drive 1 eject、Bubilator88 の semantics と一致）。
+- この登録例もドキュメント提供のみ。**プリセット内蔵はしない**（§8.1 と同方針）。
+
 ---
 
 ## 9. 非機能要件【v3 追記】
@@ -406,3 +476,4 @@ paramDefs:
 | v1 | 2026-07-06 | 初版（Development Concept v1 に基づく骨子） |
 | v2 | 2026-07-06 | 全未定事項に決定案を反映 |
 | v3 | 2026-07-07 | XM8 を第一ターゲット化。ゲーム別起動パラメータ（system/clock/bank を汎用機構で）、D88 バンク自動判定、フォルダ一括取込を追加 |
+| v3.1 | 2026-07-22 | カスタム URL スキーム起動（`launchMode=url` + URL テンプレート展開 `buildLaunchUrl`、Bubilator88 対応、§8.2）。Game メタデータ（発売元 / ジャンル / 発売年月 / 概要）を追加 |

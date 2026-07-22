@@ -75,6 +75,7 @@ class LibraryModel extends ChangeNotifier {
     required String name,
     required String executable,
     required String arguments,
+    LaunchMode launchMode = LaunchMode.commandLine,
     List<ParamDef> paramDefs = const [],
   }) async {
     final emulator = Emulator(
@@ -82,6 +83,7 @@ class LibraryModel extends ChangeNotifier {
       name: name,
       executable: executable,
       arguments: arguments,
+      launchMode: launchMode,
       paramDefs: paramDefs,
     );
     _data.emulators.add(emulator);
@@ -106,6 +108,11 @@ class LibraryModel extends ChangeNotifier {
     required String romPath,
     required String emulatorId,
     Map<String, String> params = const {},
+    String? publisher,
+    String? genre,
+    int? releaseYear,
+    int? releaseMonth,
+    String? overview,
   }) async {
     final game = Game(
       id: _uuid.v4(),
@@ -113,6 +120,11 @@ class LibraryModel extends ChangeNotifier {
       romPath: romPath,
       emulatorId: emulatorId,
       params: params,
+      publisher: publisher,
+      genre: genre,
+      releaseYear: releaseYear,
+      releaseMonth: releaseMonth,
+      overview: overview,
     );
     _data.games.add(game);
     await _persist();

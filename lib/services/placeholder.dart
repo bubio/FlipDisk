@@ -16,6 +16,15 @@ class UnknownPlaceholderException implements Exception {
 
 final RegExp _placeholderPattern = RegExp(r'\{[^{}]*\}');
 
+/// 1 トークン分の展開結果。[value] は展開後の文字列、[hasEmpty] はトークン内の
+/// いずれかのプレースホルダーが空文字列に展開されたかどうか（空値トークン省略の
+/// 判定に使う。仕様書 §7.3）。
+typedef _TokenExpander =
+    Future<({String value, bool hasEmpty})> Function(
+      String token, {
+      String Function(String)? encode,
+    });
+
 /// `Emulator.arguments` を空白区切りで引数リストへ分割してから各要素の
 /// プレースホルダーを展開する（仕様書 §7）。展開後の値にスペースが含まれても
 /// 1 引数のまま扱われる（シェルを経由しないため）。
@@ -28,7 +37,71 @@ Future<List<String>> expandArguments({
   List<ParamDef> paramDefs = const [],
 }) async {
   final tokens = arguments.split(RegExp(r'\s+')).where((t) => t.isNotEmpty);
+  final expand = _makeTokenExpander(game, paths, paramDefs);
 
+  final result = <String>[];
+  for (final token in tokens) {
+    final expanded = await expand(token);
+    if (!expanded.hasEmpty) result.add(expanded.value);
+  }
+  return result;
+}
+
+/// URL スキーム起動用に `template`（例:
+/// `bubilator88://boot?disk0={rom}&system={system}`）を展開して 1 本の URL
+/// 文字列を組み立てる（仕様書 §7.4 / §8.2）。CLI の `expandArguments` とは
+/// 別経路にする理由は、クエリ値を確実に `Uri.encodeComponent`（RFC 3986,
+/// 空白は `%20`）でエンコードする必要があるため — 日本語・スペース混じりの
+/// パス（PC-88 ゲームでは常態）を、受け側が `+` を空白に戻さない実装
+/// （Bubilator88 の `URLComponents` 等）でも壊れないように送る。
+///
+/// 展開規則:
+/// - `?` より前（scheme://host/path）はエンコードせずそのまま展開する
+///   （`/` や `:` を保持するため）。ここのプレースホルダーは通常無い。
+/// - `?` より後ろは `&` でクエリ要素に分割し、各要素内の
+///   プレースホルダー値だけを `Uri.encodeComponent` でエンコードする
+///   （`disk0=` などのリテラルはそのまま通る）。
+/// - クエリ要素内のいずれかのプレースホルダーが空に展開された場合、
+///   その要素ごと省略する（空値トークン省略。仕様書 §7.3 をクエリ単位に適用。
+///   例: `disk1={disk1}` は disk1 が空なら drive 1 未使用として丸ごと消える）。
+/// - 未知のプレースホルダーは `UnknownPlaceholderException` を投げる。
+Future<String> buildLaunchUrl({
+  required String template,
+  required Game game,
+  required AppPaths paths,
+  List<ParamDef> paramDefs = const [],
+}) async {
+  final expand = _makeTokenExpander(game, paths, paramDefs);
+
+  final queryIndex = template.indexOf('?');
+  final prefixTemplate = queryIndex < 0
+      ? template
+      : template.substring(0, queryIndex);
+  final queryTemplate = queryIndex < 0
+      ? ''
+      : template.substring(queryIndex + 1);
+
+  final prefix = (await expand(prefixTemplate)).value;
+
+  final parts = <String>[];
+  if (queryTemplate.isNotEmpty) {
+    for (final part in queryTemplate.split('&')) {
+      if (part.isEmpty) continue;
+      final expanded = await expand(part, encode: Uri.encodeComponent);
+      if (!expanded.hasEmpty) parts.add(expanded.value);
+    }
+  }
+
+  return parts.isEmpty ? prefix : '$prefix?${parts.join('&')}';
+}
+
+/// [game] / [paths] / [paramDefs] を束縛したトークン展開クロージャを作る。
+/// `{save_dir}` は初回参照時に 1 度だけ作成する（複数トークンで共有）。
+_TokenExpander _makeTokenExpander(
+  Game game,
+  AppPaths paths,
+  List<ParamDef> paramDefs,
+) {
   final romFile = File(game.romPath).absolute;
   final rom = romFile.path;
   final romDir = romFile.parent.path;
@@ -43,23 +116,22 @@ Future<List<String>> expandArguments({
     return saveDir!;
   }
 
-  final result = <String>[];
-  for (final token in tokens) {
-    final expanded = await _expandToken(
-      token,
-      rom: rom,
-      romDir: romDir,
-      romName: romName,
-      resolveSaveDir: resolveSaveDir,
-      paramDefs: paramDefs,
-      params: game.params,
-    );
-    if (expanded != null) result.add(expanded);
-  }
-  return result;
+  return (token, {encode}) => _expandToken(
+    token,
+    rom: rom,
+    romDir: romDir,
+    romName: romName,
+    resolveSaveDir: resolveSaveDir,
+    paramDefs: paramDefs,
+    params: game.params,
+    encode: encode,
+  );
 }
 
-Future<String?> _expandToken(
+/// 1 トークン内のプレースホルダーを展開する。[encode] が渡された場合は
+/// **プレースホルダーの展開値のみ**を [encode] に通す（リテラル部分は素通し）
+/// — URL クエリ値のエンコードに使う。
+Future<({String value, bool hasEmpty})> _expandToken(
   String token, {
   required String rom,
   required String romDir,
@@ -67,29 +139,32 @@ Future<String?> _expandToken(
   required Future<String> Function() resolveSaveDir,
   required List<ParamDef> paramDefs,
   required Map<String, String> params,
+  String Function(String)? encode,
 }) async {
+  final enc = encode ?? (String s) => s;
   final buffer = StringBuffer();
   var lastEnd = 0;
-  var hasEmptyPlaceholder = false;
+  var hasEmpty = false;
   for (final match in _placeholderPattern.allMatches(token)) {
     buffer.write(token.substring(lastEnd, match.start));
     final placeholder = match.group(0)!;
     final key = placeholder.substring(1, placeholder.length - 1);
+    String value;
     switch (key) {
       case 'rom':
-        buffer.write(rom);
+        value = rom;
         break;
       case 'rom_dir':
-        buffer.write(romDir);
+        value = romDir;
         break;
       case 'rom_name':
-        buffer.write(romName);
+        value = romName;
         break;
       case 'working_dir':
-        buffer.write(romDir);
+        value = romDir;
         break;
       case 'save_dir':
-        buffer.write(await resolveSaveDir());
+        value = await resolveSaveDir();
         break;
       default:
         ParamDef? paramDef;
@@ -102,14 +177,14 @@ Future<String?> _expandToken(
         if (paramDef == null) {
           throw UnknownPlaceholderException(placeholder);
         }
-        final value = params[key] ?? paramDef.defaultValue;
-        if (value.isEmpty) hasEmptyPlaceholder = true;
-        buffer.write(value);
+        value = params[key] ?? paramDef.defaultValue;
     }
+    if (value.isEmpty) hasEmpty = true;
+    buffer.write(enc(value));
     lastEnd = match.end;
   }
   buffer.write(token.substring(lastEnd));
-  return hasEmptyPlaceholder ? null : buffer.toString();
+  return (value: buffer.toString(), hasEmpty: hasEmpty);
 }
 
 const _reservedParamKeys = {

@@ -153,6 +153,7 @@ class _EmulatorFormDialogState extends State<_EmulatorFormDialog> {
   late final TextEditingController _nameController;
   late final TextEditingController _executableController;
   late final TextEditingController _argumentsController;
+  late LaunchMode _launchMode;
   late final List<_ParamDefRow> _paramDefRows;
   String? _paramDefsError;
 
@@ -167,6 +168,7 @@ class _EmulatorFormDialogState extends State<_EmulatorFormDialog> {
     _argumentsController = TextEditingController(
       text: existing?.arguments ?? '',
     );
+    _launchMode = existing?.launchMode ?? LaunchMode.commandLine;
     _paramDefRows = [
       for (final def in existing?.paramDefs ?? const []) _ParamDefRow(def: def),
     ];
@@ -219,12 +221,14 @@ class _EmulatorFormDialogState extends State<_EmulatorFormDialog> {
         name: name,
         executable: executable,
         arguments: arguments,
+        launchMode: _launchMode,
         paramDefs: paramDefs,
       );
     } else {
       existing.name = name;
       existing.executable = executable;
       existing.arguments = arguments;
+      existing.launchMode = _launchMode;
       existing.paramDefs = paramDefs;
       await widget.model.updateEmulator(existing);
     }
@@ -268,10 +272,36 @@ class _EmulatorFormDialogState extends State<_EmulatorFormDialog> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<LaunchMode>(
+                  key: const Key('emulatorLaunchModeDropdown'),
+                  initialValue: _launchMode,
+                  decoration: const InputDecoration(labelText: '起動方式'),
+                  items: const [
+                    DropdownMenuItem(
+                      value: LaunchMode.commandLine,
+                      child: Text('コマンドライン'),
+                    ),
+                    DropdownMenuItem(
+                      value: LaunchMode.url,
+                      child: Text('URL スキーム'),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setState(() => _launchMode = value);
+                  },
+                ),
                 TextField(
                   key: const Key('emulatorArgumentsField'),
                   controller: _argumentsController,
-                  decoration: const InputDecoration(labelText: 'Arguments'),
+                  decoration: InputDecoration(
+                    labelText: _launchMode == LaunchMode.url
+                        ? 'URL テンプレート'
+                        : 'Arguments',
+                    helperText: _launchMode == LaunchMode.url
+                        ? '例: bubilator88://boot?disk0={rom}&system={system}'
+                        : null,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 Text(

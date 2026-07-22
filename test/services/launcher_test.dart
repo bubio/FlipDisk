@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flipdisk/models/emulator.dart';
 import 'package:flipdisk/models/game.dart';
+import 'package:flipdisk/models/param_def.dart';
 import 'package:flipdisk/services/app_paths.dart';
 import 'package:flipdisk/services/launcher.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,4 +76,68 @@ void main() {
     expect(result.reason, LaunchFailureReason.romNotFound);
     expect(result.path, game.romPath);
   });
+
+  test('launchMode=url でも executable 不在なら executableNotFound', () async {
+    final emulator = Emulator(
+      id: 'e1',
+      name: 'Bubilator88',
+      executable: '${tempDir.path}/Missing.app',
+      arguments: 'bubilator88://boot?disk0={rom}',
+      launchMode: LaunchMode.url,
+    );
+    final game = Game(
+      id: 'g1',
+      title: 'Ys',
+      romPath: '${tempDir.path}/Ys.d88',
+      emulatorId: 'e1',
+    );
+    await File(game.romPath).writeAsString('dummy');
+
+    final result = await launchGame(
+      game: game,
+      emulator: emulator,
+      paths: paths,
+    );
+
+    expect(result.isSuccess, isFalse);
+    expect(result.reason, LaunchFailureReason.executableNotFound);
+  });
+
+  test('launchMode=url で executable/rom が揃えば URL 起動が成功する', () async {
+    // executable の存在チェックを通すためのダミー .app ディレクトリ。
+    final appDir = Directory('${tempDir.path}/Bubilator88.app');
+    await appDir.create();
+    final emulator = Emulator(
+      id: 'e1',
+      name: 'Bubilator88',
+      executable: appDir.path,
+      arguments: 'bubilator88://boot?disk0={rom}&system={system}',
+      launchMode: LaunchMode.url,
+      paramDefs: [
+        ParamDef(
+          key: 'system',
+          label: 'BASIC モード',
+          type: ParamType.choice,
+          choices: ['V1S', 'V2'],
+          defaultValue: 'V2',
+        ),
+      ],
+    );
+    final game = Game(
+      id: 'g1',
+      title: 'Ys',
+      romPath: '${tempDir.path}/Ys.d88',
+      emulatorId: 'e1',
+    );
+    await File(game.romPath).writeAsString('dummy');
+
+    final result = await launchGame(
+      game: game,
+      emulator: emulator,
+      paths: paths,
+    );
+
+    // `open <url>` はハンドラ未登録でもプロセス起動自体は成功する（macOS）。
+    expect(result.isSuccess, isTrue);
+  }, testOn: 'mac-os');
 }

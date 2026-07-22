@@ -261,4 +261,111 @@ void main() {
       expect(errors, isNotEmpty);
     });
   });
+
+  group('buildLaunchUrl（カスタム URL スキーム展開）', () {
+    // Bubilator88 のリファレンス設定相当（仕様書 §8.2）。bank/disk1 は空既定で、
+    // 空値なら空値トークン省略（クエリ単位）により丸ごと消える。
+    const bubilatorTemplate =
+        'bubilator88://boot?disk0={rom}&bank0={bank0}'
+        '&disk1={disk1}&bank1={bank1}&system={system}&clock={clock}';
+    final bubilatorParamDefs = [
+      ParamDef(key: 'bank0', label: 'ドライブ0 バンク', type: ParamType.bank),
+      ParamDef(key: 'disk1', label: 'ドライブ1 ディスク', type: ParamType.text),
+      ParamDef(key: 'bank1', label: 'ドライブ1 バンク', type: ParamType.bank),
+      ParamDef(
+        key: 'system',
+        label: 'BASIC モード',
+        type: ParamType.choice,
+        choices: ['V1S', 'V1H', 'V2', 'N'],
+        defaultValue: 'V2',
+      ),
+      ParamDef(
+        key: 'clock',
+        label: 'CPU クロック',
+        type: ParamType.choice,
+        choices: ['4', '8', '8H'],
+        defaultValue: '4',
+      ),
+    ];
+
+    test('既定値のみ: 空の bank0/disk1/bank1 は省略、system/clock は残る', () async {
+      final url = await buildLaunchUrl(
+        template: bubilatorTemplate,
+        game: game,
+        paths: paths,
+        paramDefs: bubilatorParamDefs,
+      );
+      expect(url, startsWith('bubilator88://boot?'));
+      // rom のスペースは %20（x-www-form-urlencoded の + ではない）。これは
+      // 受け側 URLComponents が + を空白へ戻さない越境バグ対策の要点。
+      expect(url, contains('disk0=%2Froms%2FMy%20Games%2FYs.d88'));
+      expect(url, isNot(contains('+')));
+      expect(url, isNot(contains('bank0=')));
+      expect(url, isNot(contains('disk1=')));
+      expect(url, isNot(contains('bank1=')));
+      expect(url, contains('system=V2'));
+      expect(url, contains('clock=4'));
+    });
+
+    test('日本語 + スペースパスが %E.. と %20 で percent-encode される', () async {
+      final jpGame = Game(
+        id: 'g-jp',
+        title: 'イース II',
+        romPath: '/Volumes/CrucialX6/roms/PC88/TEST/イース II.d88',
+        emulatorId: 'e1',
+      );
+      final url = await buildLaunchUrl(
+        template: 'bubilator88://boot?disk0={rom}',
+        game: jpGame,
+        paths: paths,
+      );
+      expect(url, contains('%E3%82%A4%E3%83%BC%E3%82%B9')); // イース
+      expect(url, contains('%20'));
+      expect(url, isNot(contains('+')));
+    });
+
+    test('params の disk1/bank/system/clock が反映される', () async {
+      final customGame = Game(
+        id: 'g-2',
+        title: 'Sorcerian',
+        romPath: '/roms/sorcerian_a.d88',
+        emulatorId: 'e1',
+        params: {
+          'bank0': '1',
+          'disk1': '/roms/sorcerian_b.d88',
+          'bank1': '2',
+          'system': 'V1H',
+          'clock': '4',
+        },
+      );
+      final url = await buildLaunchUrl(
+        template: bubilatorTemplate,
+        game: customGame,
+        paths: paths,
+        paramDefs: bubilatorParamDefs,
+      );
+      expect(url, contains('disk0=%2Froms%2Fsorcerian_a.d88'));
+      expect(url, contains('bank0=1'));
+      expect(url, contains('disk1=%2Froms%2Fsorcerian_b.d88'));
+      expect(url, contains('bank1=2'));
+      expect(url, contains('system=V1H'));
+      expect(url, contains('clock=4'));
+    });
+
+    test('クエリの無いテンプレートは scheme://host をそのまま返す', () async {
+      final url = await buildLaunchUrl(
+        template: 'myapp://launch',
+        game: game,
+        paths: paths,
+      );
+      expect(url, 'myapp://launch');
+    });
+
+    test('未知のプレースホルダーは例外を投げる', () async {
+      await expectLater(
+        buildLaunchUrl(template: 'x://y?a={unknown}', game: game, paths: paths),
+        throwsA(isA<UnknownPlaceholderException>()),
+      );
+    });
+  });
 }
