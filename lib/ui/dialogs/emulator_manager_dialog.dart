@@ -299,7 +299,7 @@ class _EmulatorFormDialogState extends State<_EmulatorFormDialog> {
                         ? 'URL テンプレート'
                         : 'Arguments',
                     helperText: _launchMode == LaunchMode.url
-                        ? '例: bubilator88://boot?disk0={rom}&system={system}'
+                        ? '例: bubilator88://boot?arg=-{system}&arg={rom}'
                         : null,
                   ),
                 ),

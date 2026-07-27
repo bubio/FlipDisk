@@ -27,14 +27,14 @@ Future<void> main(List<String> args) async {
     id: emulatorId,
     name: 'Bubilator88',
     executable: '/Applications/Bubilator88.app',
+    // Bubilator88 の起動引数は QUASI88 互換書式（argv 1 要素 = arg 1 個）。
+    // イメージ番号を省略すると、複数面 d88 は drive 1: に 1 面目・drive 2: に
+    // 2 面目が自動で載る（単一面なら drive 2: は空）ので、bank/disk1 の
+    // パラメータは不要になった。
     arguments:
-        'bubilator88://boot?disk0={rom}&bank0={bank0}'
-        '&disk1={disk1}&bank1={bank1}&system={system}&clock={clock}',
+        'bubilator88://boot?arg=-{system}&arg=-{clock}mhz&arg={rom}',
     launchMode: LaunchMode.url,
     paramDefs: [
-      ParamDef(key: 'bank0', label: 'ドライブ1 バンク', type: ParamType.bank),
-      ParamDef(key: 'disk1', label: 'ドライブ2 ディスク', type: ParamType.text),
-      ParamDef(key: 'bank1', label: 'ドライブ2 バンク', type: ParamType.bank),
       ParamDef(
         key: 'system',
         label: 'BASIC モード',
@@ -100,16 +100,12 @@ Future<void> main(List<String> args) async {
         final title = roms.length == 1 ? folderName : _basenameNoExt(rom.path);
         final params = <String, String>{'system': system, 'clock': '4'};
 
-        // マルチイメージ（≥2 バンクの単一 D88）: drive1=bank0, drive2=bank1。
-        // 同一ファイルを disk0/disk1 両方に指定（XM8/Bubilator semantics）。
+        // マルチイメージ（≥2 バンクの単一 D88）の drive 1:/2: 割り当ては
+        // Bubilator88 側の自動判定に任せる（イメージ番号を省略すると
+        // 1 面目→drive 1:、2 面目→drive 2:）。ここでは統計を取るだけ。
         if (rom.path.toLowerCase().endsWith('.d88')) {
           final banks = await readD88Banks(rom.path);
-          if (banks != null && banks.length >= 2) {
-            params['bank0'] = '0';
-            params['disk1'] = rom.absolute.path;
-            params['bank1'] = '1';
-            multiImageCount++;
-          }
+          if (banks != null && banks.length >= 2) multiImageCount++;
         }
 
         games.add(

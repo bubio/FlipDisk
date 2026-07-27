@@ -263,15 +263,13 @@ void main() {
   });
 
   group('buildLaunchUrl（カスタム URL スキーム展開）', () {
-    // Bubilator88 のリファレンス設定相当（仕様書 §8.2）。bank/disk1 は空既定で、
-    // 空値なら空値トークン省略（クエリ単位）により丸ごと消える。
+    // Bubilator88 のリファレンス設定相当（仕様書 §8.2）。引数書式は QUASI88 互換で、
+    // argv 1 要素を arg クエリ項目 1 個で表す（順序が意味を持つ）。イメージ番号を
+    // 省略すると複数面 d88 の drive 1:/2: 割り当ては受け側が自動で行うので、
+    // bank/disk1 のパラメータは持たない。
     const bubilatorTemplate =
-        'bubilator88://boot?disk0={rom}&bank0={bank0}'
-        '&disk1={disk1}&bank1={bank1}&system={system}&clock={clock}';
+        'bubilator88://boot?arg=-{system}&arg=-{clock}mhz&arg={rom}';
     final bubilatorParamDefs = [
-      ParamDef(key: 'bank0', label: 'ドライブ0 バンク', type: ParamType.bank),
-      ParamDef(key: 'disk1', label: 'ドライブ1 ディスク', type: ParamType.text),
-      ParamDef(key: 'bank1', label: 'ドライブ1 バンク', type: ParamType.bank),
       ParamDef(
         key: 'system',
         label: 'BASIC モード',
@@ -288,23 +286,40 @@ void main() {
       ),
     ];
 
-    test('既定値のみ: 空の bank0/disk1/bank1 は省略、system/clock は残る', () async {
+    test('既定値のみ: argv の順序を保ったまま option → rom の順に並ぶ', () async {
       final url = await buildLaunchUrl(
         template: bubilatorTemplate,
         game: game,
         paths: paths,
         paramDefs: bubilatorParamDefs,
       );
-      expect(url, startsWith('bubilator88://boot?'));
+      // 受け側は arg の出現順を argv として読むので、順序まで含めて検証する。
       // rom のスペースは %20（x-www-form-urlencoded の + ではない）。これは
       // 受け側 URLComponents が + を空白へ戻さない越境バグ対策の要点。
-      expect(url, contains('disk0=%2Froms%2FMy%20Games%2FYs.d88'));
+      expect(
+        url,
+        'bubilator88://boot?arg=-V2&arg=-4mhz'
+        '&arg=%2Froms%2FMy%20Games%2FYs.d88',
+      );
       expect(url, isNot(contains('+')));
-      expect(url, isNot(contains('bank0=')));
-      expect(url, isNot(contains('disk1=')));
-      expect(url, isNot(contains('bank1=')));
-      expect(url, contains('system=V2'));
-      expect(url, contains('clock=4'));
+    });
+
+    test('空の choice パラメータはその arg 要素ごと消える（受け側は現設定を維持）',
+        () async {
+      final emptyClockGame = Game(
+        id: 'g-3',
+        title: 'Ys',
+        romPath: '/roms/Ys.d88',
+        emulatorId: 'e1',
+        params: {'system': 'V1H', 'clock': ''},
+      );
+      final url = await buildLaunchUrl(
+        template: bubilatorTemplate,
+        game: emptyClockGame,
+        paths: paths,
+        paramDefs: bubilatorParamDefs,
+      );
+      expect(url, 'bubilator88://boot?arg=-V1H&arg=%2Froms%2FYs.d88');
     });
 
     test('日本語 + スペースパスが %E.. と %20 で percent-encode される', () async {
@@ -324,19 +339,13 @@ void main() {
       expect(url, isNot(contains('+')));
     });
 
-    test('params の disk1/bank/system/clock が反映される', () async {
+    test('params の system/clock が反映される', () async {
       final customGame = Game(
         id: 'g-2',
         title: 'Sorcerian',
         romPath: '/roms/sorcerian_a.d88',
         emulatorId: 'e1',
-        params: {
-          'bank0': '1',
-          'disk1': '/roms/sorcerian_b.d88',
-          'bank1': '2',
-          'system': 'V1H',
-          'clock': '4',
-        },
+        params: {'system': 'V1H', 'clock': '8'},
       );
       final url = await buildLaunchUrl(
         template: bubilatorTemplate,
@@ -344,12 +353,44 @@ void main() {
         paths: paths,
         paramDefs: bubilatorParamDefs,
       );
-      expect(url, contains('disk0=%2Froms%2Fsorcerian_a.d88'));
-      expect(url, contains('bank0=1'));
-      expect(url, contains('disk1=%2Froms%2Fsorcerian_b.d88'));
-      expect(url, contains('bank1=2'));
-      expect(url, contains('system=V1H'));
-      expect(url, contains('clock=4'));
+      expect(
+        url,
+        'bubilator88://boot?arg=-V1H&arg=-8mhz&arg=%2Froms%2Fsorcerian_a.d88',
+      );
+    });
+
+    test('イメージ番号を明示したい場合は text パラメータを足せる', () async {
+      // 受け側は「ファイル名の直後に続く数値 = イメージ番号（1 始まり）」と読む。
+      const template =
+          'bubilator88://boot?arg=-{system}&arg={rom}&arg={image0}&arg={image1}';
+      final paramDefs = [
+        ParamDef(
+          key: 'system',
+          label: 'BASIC モード',
+          type: ParamType.choice,
+          choices: ['V1S', 'V1H', 'V2', 'N'],
+          defaultValue: 'V2',
+        ),
+        ParamDef(key: 'image0', label: 'ドライブ1 イメージ番号', type: ParamType.text),
+        ParamDef(key: 'image1', label: 'ドライブ2 イメージ番号', type: ParamType.text),
+      ];
+      final multiGame = Game(
+        id: 'g-4',
+        title: 'Xanadu',
+        romPath: '/roms/xanadu.d88',
+        emulatorId: 'e1',
+        params: {'system': 'V2', 'image0': '2', 'image1': '4'},
+      );
+      final url = await buildLaunchUrl(
+        template: template,
+        game: multiGame,
+        paths: paths,
+        paramDefs: paramDefs,
+      );
+      expect(
+        url,
+        'bubilator88://boot?arg=-V2&arg=%2Froms%2Fxanadu.d88&arg=2&arg=4',
+      );
     });
 
     test('クエリの無いテンプレートは scheme://host をそのまま返す', () async {

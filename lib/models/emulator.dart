@@ -3,7 +3,7 @@ import 'param_def.dart';
 /// エミュレータの起動方式。
 /// - [commandLine]: `executable` を外部プロセスとして起動し、`arguments` を
 ///   プレースホルダー展開して引数列として渡す（従来の方式）。
-/// - [url]: `arguments` を URL テンプレート（例: `bubilator88://boot?disk0={rom}`）
+/// - [url]: `arguments` を URL テンプレート（例: `bubilator88://boot?arg={rom}`）
 ///   として展開し、OS の URL ハンドラ経由で起動する（カスタム URL スキーム対応。
 ///   仕様書 §8.2）。FlipDisk 本体は特定スキームを一切知らず、ユーザーが
 ///   エミュレータ登録時にテンプレートを書く。

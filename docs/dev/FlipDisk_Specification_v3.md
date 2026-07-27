@@ -415,28 +415,40 @@ Bubilator88 の `bubilator88://boot?...`）で「単一インスタンスへの�
 
 #### Bubilator88 の標準登録例（リファレンス設定）
 
-Bubilator88 の URL 仕様は `Bubilator88/docs/URL_SCHEME.md` を参照
-（`bubilator88://boot?disk0=<path>&bank0=<n>&disk1=<path>&bank1=<n>&system=<sys>&clock=<clk>`）。
+Bubilator88 の URL 仕様は `Bubilator88/docs/URL_SCHEME.md` を参照。引数書式は
+**QUASI88 互換**で、`argv` の 1 要素を `arg` クエリ項目 1 個で表す
+（`bubilator88://boot?arg=<argv0>&arg=<argv1>&…`、**出現順が意味を持つ**）。
+
+> 旧仕様（`disk0`/`bank0`/`disk1`/`bank1`/`system`/`clock` の個別クエリ）は
+> 2026-07 に廃止された。展開規則自体は変わらないので、FlipDisk 側の変更は
+> テンプレート文字列と paramDefs だけで済む。
 
 | 項目 | 値 |
 |---|---|
 | Name | Bubilator88 |
 | Executable | `/Applications/Bubilator88.app` |
 | launchMode | `url` |
-| Arguments | `bubilator88://boot?disk0={rom}&bank0={bank0}&disk1={disk1}&bank1={bank1}&system={system}&clock={clock}` |
+| Arguments | `bubilator88://boot?arg=-{system}&arg=-{clock}mhz&arg={rom}` |
 
 paramDefs:
 
 | key | label | type | choices | defaultValue |
 |---|---|---|---|---|
-| bank0 | ドライブ0 バンク | bank | — | （空。D88 自動判定で 0） |
-| disk1 | ドライブ1 ディスク | text | — | （空。指定時のみ drive 1 使用） |
-| bank1 | ドライブ1 バンク | bank | — | （空） |
 | system | BASIC モード | choice | V1S \| V1H \| V2 \| N | V2 |
 | clock | CPU クロック | choice | 4 \| 8 | 4 |
 
-- bank/disk1 の既定値を空にすることで、未指定のクエリは空値トークン省略で
-  丸ごと消える（`disk1` 空 = drive 1 eject、Bubilator88 の semantics と一致）。
+- 展開結果は `arg=-V2&arg=-4mhz&arg=%2Froms%2F…d88`。受け側は `-v2` / `-4mhz`
+  というオプションとして読む（大小無視なので `V2` のまま送ってよい）。
+- **bank / disk1 のパラメータは持たない。** イメージ番号を省略すると、受け側が
+  「複数面 d88 なら 1 面目を drive 1:、2 面目を drive 2: に載せる（単一面なら
+  drive 2: は空）」という QUASI88 の規則で自動割り当てするため。旧設定で
+  `bank0=0` / `disk1=<romと同じ>` / `bank1=1` としていたケースはこれと等価。
+- 特定の面を明示したい場合は、`arg={image0}&arg={image1}` のような **text 型**
+  パラメータを `{rom}` の直後に足す（受け側は「ファイル名の直後に続く数値 =
+  イメージ番号」と読む。**1 始まり**で、FlipDisk の `bank` 型が扱う 0 始まりの
+  バンク番号とは基準が違う点に注意）。
+- 空値のパラメータはクエリ要素ごと省略される（§8.2 の展開規則 3）。`system` や
+  `clock` を空にすれば、受け側は現在の設定を維持する。
 - この登録例もドキュメント提供のみ。**プリセット内蔵はしない**（§8.1 と同方針）。
 
 ---
