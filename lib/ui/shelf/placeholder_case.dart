@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// カバー画像未設定時のケース。アセット画像は使わず Flutter 描画のみで
 /// 「ケース風の枠 + タイトル文字」を生成する（仕様書 §10 v1決定事項 #2）。

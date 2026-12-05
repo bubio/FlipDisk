@@ -4,7 +4,7 @@ import 'package:flipdisk/library_model.dart';
 import 'package:flipdisk/models/param_def.dart';
 import 'package:flipdisk/services/app_paths.dart';
 import 'package:flipdisk/ui/dialogs/emulator_manager_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// [labelText] を持つ TextField を [index] 番目まで探す（エミュレータ編集ダイアログの

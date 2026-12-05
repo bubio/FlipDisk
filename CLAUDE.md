@@ -17,7 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 開発コマンド（fvm 必須）
 
-この環境の Flutter は **fvm 管理**であり、プロジェクトには **3.44.4** が固定されている（`.fvmrc`）。
+この環境の Flutter は **fvm 管理**であり、プロジェクトには **3.50.2** が固定されている（`.fvmrc`）。
 `flutter` / `dart` を直接呼ばず、**必ず `fvm flutter` / `fvm dart` を使うこと**
 （`flutter` は対話シェルの alias、`dart` は PATH に存在しないため直接呼ぶと失敗する）。
 
@@ -77,8 +77,8 @@ fvm flutter build macos           # リリースビルド
 
 ## 技術スタック（確定）
 
-- **Flutter 3.44.4（fvm 固定）/ Dart 3**。対象: macOS (Intel/Apple silicon), Windows (x64/arm64), Linux (x64/arm64)
-- 依存パッケージは開発計画書 §1.2 の 5 つのみ（path_provider / uuid / desktop_drop / file_selector / audioplayers）。**勝手に追加しない**
+- **Flutter 3.50.2（fvm 固定）/ Dart 3.14**。対象: macOS (Intel/Apple silicon), Windows (x64/arm64), Linux (x64/arm64)
+- 依存パッケージは開発計画書 §1.2 の 5 つ + `material_ui`（Flutter 公式の Material パッケージ）の 6 つのみ（path_provider / uuid / desktop_drop / file_selector / audioplayers / material_ui）。**勝手に追加しない**
 - 状態管理は `ChangeNotifier` + `ListenableBuilder` のみ。状態管理パッケージは使わない
 - ディレクトリ構成・フェーズ順序は開発計画書 §1.4 / §2 に固定されている
 

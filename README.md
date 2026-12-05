@@ -21,7 +21,7 @@ Cover Flow 型の棚で、遊びたいゲームを選ぶ体験そのものを主
 ## 開発環境
 
 Flutter は [fvm](https://fvm.app/) で管理しており、`.fvmrc` によりバージョン
-3.44.4 に固定されている。`flutter` / `dart` を直接呼ばず、必ず `fvm flutter` /
+3.50.2 に固定されている。`flutter` / `dart` を直接呼ばず、必ず `fvm flutter` /
 `fvm dart` を使うこと。
 
 ```bash

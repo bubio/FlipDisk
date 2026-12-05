@@ -5,7 +5,7 @@ import 'package:flipdisk/library_model.dart';
 import 'package:flipdisk/models/param_def.dart';
 import 'package:flipdisk/services/app_paths.dart';
 import 'package:flipdisk/ui/dialogs/bulk_import_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _headerSize = 0x2B0;

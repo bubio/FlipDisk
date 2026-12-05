@@ -37,7 +37,7 @@
 
 | 項目 | 決定 |
 |---|---|
-| フレームワーク | Flutter **3.44.4**（fvm でプロジェクト固定済み: `.fvmrc`）/ Dart 3.12 |
+| フレームワーク | Flutter **3.50.2**（fvm でプロジェクト固定済み: `.fvmrc`）/ Dart 3.14 |
 | コマンド実行 | **必ず `fvm flutter` / `fvm dart` を使う**。素の `flutter` / `dart` は非対話シェルでは使えない |
 | 対象プラットフォーム | `macos`, `windows`, `linux`（`fvm flutter create --platforms=macos,windows,linux`） |
 | 開発・動作確認環境 | macOS（このマシン）。他 OS はビルド可能な構成を保つのみで確認不要 |

@@ -6,6 +6,10 @@
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
 
+# Agent skills（ローカルインストール分。追跡しない）
+.agents/
+skills-lock.json
+
 # Miscellaneous
 *.class
 *.log
@@ -40,6 +44,9 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+
+# Xcode がプロジェクト直下に生成するビルド中間ファイル
+macos/Build/
 
 # Symbolication related
 app.*.symbols
