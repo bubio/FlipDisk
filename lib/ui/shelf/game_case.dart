@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../../library_model.dart';
 import '../../models/game.dart';
@@ -28,7 +28,7 @@ class GameCase extends StatelessWidget {
       return PlaceholderCase(title: game.title, width: width, height: height);
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(6),
       child: Image.file(
         File('${model.paths.coversDir.path}/$coverImage'),
         width: width,

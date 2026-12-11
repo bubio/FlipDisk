@@ -19,11 +19,10 @@ final RegExp _placeholderPattern = RegExp(r'\{[^{}]*\}');
 /// 1 トークン分の展開結果。[value] は展開後の文字列、[hasEmpty] はトークン内の
 /// いずれかのプレースホルダーが空文字列に展開されたかどうか（空値トークン省略の
 /// 判定に使う。仕様書 §7.3）。
-typedef _TokenExpander =
-    Future<({String value, bool hasEmpty})> Function(
-      String token, {
-      String Function(String)? encode,
-    });
+typedef _TokenExpander = Future<({String value, bool hasEmpty})> Function(
+  String token, {
+  String Function(String)? encode,
+});
 
 /// `Emulator.arguments` を空白区切りで引数リストへ分割してから各要素の
 /// プレースホルダーを展開する（仕様書 §7）。展開後の値にスペースが含まれても

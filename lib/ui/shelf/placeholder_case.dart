@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// カバー画像未設定時のケース。アセット画像は使わず Flutter 描画のみで
 /// 「ケース風の枠 + タイトル文字」を生成する（仕様書 §10 v1決定事項 #2）。
@@ -20,13 +20,13 @@ class PlaceholderCase extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
+        gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Colors.blueGrey.shade600, Colors.blueGrey.shade900],
+          colors: [Color(0xFF546E7A), Color(0xFF263238)],
         ),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.white24, width: 2),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: const Color(0x42FFFFFF), width: 2),
       ),
       padding: const EdgeInsets.all(12),
       alignment: Alignment.center,
@@ -36,7 +36,7 @@ class PlaceholderCase extends StatelessWidget {
         maxLines: 4,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(
-          color: Colors.white,
+          color: CupertinoColors.white,
           fontWeight: FontWeight.bold,
           fontSize: 16,
         ),

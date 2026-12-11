@@ -3,17 +3,16 @@ import 'dart:io';
 import 'package:flipdisk/library_model.dart';
 import 'package:flipdisk/models/param_def.dart';
 import 'package:flipdisk/services/app_paths.dart';
+import 'package:flipdisk/ui/common/mac_controls.dart';
 import 'package:flipdisk/ui/dialogs/emulator_manager_dialog.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// [labelText] を持つ TextField を [index] 番目まで探す（エミュレータ編集ダイアログの
-/// paramDefs 編集表は TextField ベースのため）。
-Finder _fieldWithLabel(String labelText, {int index = 0}) {
+/// [label] を持つ [MacTextField] を [index] 番目まで探す（エミュレータ編集
+/// ダイアログの paramDefs 編集表は MacTextField ベースのため）。
+Finder _fieldWithLabel(String label, {int index = 0}) {
   return find
-      .byWidgetPredicate(
-        (w) => w is TextField && w.decoration?.labelText == labelText,
-      )
+      .byWidgetPredicate((w) => w is MacTextField && w.label == label)
       .at(index);
 }
 
@@ -30,12 +29,14 @@ Future<void> _pumpHost(
   addTearDown(tester.view.resetDevicePixelRatio);
 
   await tester.pumpWidget(
-    MaterialApp(
-      home: Scaffold(
-        body: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => openDialog(context),
-            child: const Text('open'),
+    CupertinoApp(
+      home: Builder(
+        builder: (context) => CupertinoPageScaffold(
+          child: Center(
+            child: CupertinoButton(
+              onPressed: () => openDialog(context),
+              child: const Text('open'),
+            ),
           ),
         ),
       ),
@@ -70,7 +71,7 @@ void main() {
       (context) => showEmulatorManagerDialog(context: context, model: model),
     );
 
-    await tester.tap(find.widgetWithText(TextButton, '追加'));
+    await tester.tap(find.widgetWithText(MacButton, '追加'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(const Key('emulatorNameField')), 'XM8');
@@ -83,13 +84,13 @@ void main() {
       '--system {system} --clock {clock} {rom}#{bank1} {rom}#{bank2}',
     );
 
-    await tester.tap(find.widgetWithText(TextButton, 'パラメータを追加'));
+    await tester.tap(find.widgetWithText(MacButton, 'パラメータを追加'));
     await tester.pumpAndSettle();
 
     await tester.enterText(_fieldWithLabel('キー'), 'rom');
     await tester.enterText(_fieldWithLabel('表示名'), 'ダメな例');
 
-    await tester.tap(find.widgetWithText(FilledButton, '保存'));
+    await tester.tap(find.widgetWithText(MacButton, '保存'));
     await tester.pumpAndSettle();
 
     // ダイアログは閉じず、エラーメッセージが表示される。
@@ -107,7 +108,7 @@ void main() {
       (context) => showEmulatorManagerDialog(context: context, model: model),
     );
 
-    await tester.tap(find.widgetWithText(TextButton, '追加'));
+    await tester.tap(find.widgetWithText(MacButton, '追加'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(const Key('emulatorNameField')), 'XM8');
@@ -122,7 +123,7 @@ void main() {
 
     // 4 行追加: system(choice) / clock(choice) / bank1(bank) / bank2(bank)。
     for (var i = 0; i < 4; i++) {
-      final addButton = find.widgetWithText(TextButton, 'パラメータを追加');
+      final addButton = find.widgetWithText(MacButton, 'パラメータを追加');
       await tester.ensureVisible(addButton);
       await tester.pumpAndSettle();
       await tester.tap(addButton);
@@ -131,7 +132,7 @@ void main() {
 
     Future<void> setType(int rowIndex, ParamType type) async {
       final dropdown = find
-          .byWidgetPredicate((w) => w is DropdownButtonFormField<ParamType>)
+          .byWidgetPredicate((w) => w is MacPopupButton<ParamType>)
           .at(rowIndex);
       await tester.ensureVisible(dropdown);
       await tester.pumpAndSettle();
@@ -164,7 +165,7 @@ void main() {
     await tester.enterText(_fieldWithLabel('表示名', index: 3), 'ドライブ2');
     await setType(3, ParamType.bank);
 
-    final saveButton = find.widgetWithText(FilledButton, '保存');
+    final saveButton = find.widgetWithText(MacButton, '保存');
     await tester.ensureVisible(saveButton);
     await tester.pumpAndSettle();
     await tester.tap(saveButton);

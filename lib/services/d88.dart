@@ -33,9 +33,8 @@ Future<List<D88Bank>?> readD88Banks(String path) async {
 
       await raf.setPosition(offset + _sizeFieldOffset);
       final sizeBytes = await raf.read(4);
-      final size = ByteData.sublistView(
-        Uint8List.fromList(sizeBytes),
-      ).getUint32(0, Endian.little);
+      final size = ByteData.sublistView(Uint8List.fromList(sizeBytes))
+          .getUint32(0, Endian.little);
 
       if (size < _headerSize || offset + size > length) break;
 

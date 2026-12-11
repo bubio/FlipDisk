@@ -1,9 +1,10 @@
 import 'dart:io';
 
 import 'package:desktop_drop/desktop_drop.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 import 'library_model.dart';
+import 'ui/common/mac_controls.dart';
 import 'ui/dialogs/bulk_import_dialog.dart';
 import 'ui/dialogs/game_dialog.dart';
 import 'ui/settings/settings_dialog.dart';
@@ -18,10 +19,10 @@ class FlipDiskApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return const CupertinoApp(
       title: 'FlipDisk',
-      theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
-      home: const HomePage(),
+      debugShowCheckedModeBanner: false,
+      home: HomePage(),
     );
   }
 }
@@ -49,8 +50,8 @@ class _HomePageState extends State<HomePage> {
       builder: (context, snapshot) {
         final model = snapshot.data;
         if (model == null) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+          return const CupertinoPageScaffold(
+            child: Center(child: CupertinoActivityIndicator()),
           );
         }
         return _LibraryView(model: model);
@@ -106,33 +107,51 @@ class _LibraryViewState extends State<_LibraryView> {
   @override
   Widget build(BuildContext context) {
     final model = widget.model;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('FlipDisk'),
-        actions: [
-          IconButton(
-            tooltip: '設定',
-            icon: const Icon(Icons.settings),
-            onPressed: () => showSettingsDialog(context: context, model: model),
+    return CupertinoPageScaffold(
+      child: Column(
+        children: [
+          MacToolbar(
+            title: 'FlipDisk',
+            actions: [
+              MacIconButton(
+                icon: CupertinoIcons.settings,
+                semanticLabel: '設定',
+                onPressed: () =>
+                    showSettingsDialog(context: context, model: model),
+              ),
+              MacIconButton(
+                icon: CupertinoIcons.add,
+                semanticLabel: 'ゲームを追加',
+                onPressed: () => showGameDialog(context: context, model: model),
+              ),
+            ],
           ),
-          IconButton(
-            tooltip: 'ゲームを追加',
-            icon: const Icon(Icons.add),
-            onPressed: () => showGameDialog(context: context, model: model),
+          Expanded(
+            child: DropTarget(
+              onDragDone: _handleDrop,
+              child: ListenableBuilder(
+                listenable: model,
+                builder: (context, _) {
+                  if (model.games.isEmpty) {
+                    return Center(
+                      child: Text(
+                        'ROM ファイルをドラッグ&ドロップして登録してください',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: CupertinoDynamicColor.resolve(
+                            CupertinoColors.secondaryLabel,
+                            context,
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+                  return ShelfView(model: model);
+                },
+              ),
+            ),
           ),
         ],
-      ),
-      body: DropTarget(
-        onDragDone: _handleDrop,
-        child: ListenableBuilder(
-          listenable: model,
-          builder: (context, _) {
-            if (model.games.isEmpty) {
-              return const Center(child: Text('ROM ファイルをドラッグ&ドロップして登録してください'));
-            }
-            return ShelfView(model: model);
-          },
-        ),
       ),
     );
   }

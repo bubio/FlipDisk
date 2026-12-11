@@ -1,14 +1,16 @@
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../library_model.dart';
 import '../../models/game.dart';
 import '../../models/library_data.dart';
 import '../../services/search.dart';
+import '../common/mac_controls.dart';
+import '../common/mac_menu.dart';
 import '../dialogs/error_dialog.dart';
 import '../dialogs/game_dialog.dart';
 import 'game_case.dart';
@@ -165,16 +167,13 @@ class _ShelfViewState extends State<ShelfView>
   }
 
   Future<void> _showContextMenu(Offset globalPosition, Game game) async {
-    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
-    final selected = await showMenu<String>(
+    final selected = await showMacMenu<String>(
       context: context,
-      position: RelativeRect.fromRect(
-        globalPosition & const Size(1, 1),
-        Offset.zero & overlay.size,
-      ),
+      position: globalPosition,
+      minWidth: 160,
       items: const [
-        PopupMenuItem(value: 'edit', child: Text('編集')),
-        PopupMenuItem(value: 'delete', child: Text('削除')),
+        MacMenuItem(value: 'edit', label: '編集'),
+        MacMenuItem(value: 'delete', label: '削除', isDestructive: true),
       ],
     );
     if (!mounted) return;
@@ -263,19 +262,37 @@ class _ShelfViewState extends State<ShelfView>
                 if (_searchQuery.isNotEmpty) _buildSearchBar(),
                 Expanded(
                   child: games.isEmpty
-                      ? const Center(child: Text('該当するゲームがありません'))
+                      ? Center(
+                          child: Text(
+                            '該当するゲームがありません',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: CupertinoDynamicColor.resolve(
+                                CupertinoColors.secondaryLabel,
+                                context,
+                              ),
+                            ),
+                          ),
+                        )
                       : _buildCoverFlow(games, _animatedCenter),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(
                     games.isEmpty ? '' : games[selectedIndex].title,
-                    style: Theme.of(context).textTheme.headlineSmall,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                      color: CupertinoDynamicColor.resolve(
+                        CupertinoColors.label,
+                        context,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
-            Positioned(right: 8, bottom: 8, child: _buildSortToggle()),
+            Positioned(right: 12, bottom: 12, child: _buildSortToggle()),
           ],
         ),
       ),
@@ -284,24 +301,48 @@ class _ShelfViewState extends State<ShelfView>
 
   Widget _buildSearchBar() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Row(
-        children: [
-          const Icon(Icons.search, size: 20),
-          const SizedBox(width: 8),
-          Expanded(child: Text(_searchQuery)),
-          const Text('Esc で解除', style: TextStyle(color: Colors.grey)),
-        ],
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: CupertinoDynamicColor.resolve(
+            CupertinoColors.secondarySystemBackground,
+            context,
+          ),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            width: 0.5,
+            color: CupertinoDynamicColor.resolve(
+              CupertinoColors.systemGrey3,
+              context,
+            ),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              CupertinoIcons.search,
+              size: 14,
+              color: CupertinoDynamicColor.resolve(
+                CupertinoColors.secondaryLabel,
+                context,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: Text(_searchQuery, style: macBodyStyle(context))),
+            Text('Esc で解除', style: macCaptionStyle(context)),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildSortToggle() {
     final isRecent = widget.model.sortOrder == SortOrder.recentlyPlayed;
-    return TextButton.icon(
+    return MacButton(
+      label: isRecent ? '最近遊んだ順' : 'タイトル順',
+      icon: isRecent ? CupertinoIcons.clock : CupertinoIcons.textformat,
       onPressed: _cycleSortOrder,
-      icon: Icon(isRecent ? Icons.history : Icons.sort_by_alpha),
-      label: Text(isRecent ? '最近遊んだ順' : 'タイトル順'),
     );
   }
 

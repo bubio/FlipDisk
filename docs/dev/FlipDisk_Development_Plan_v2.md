@@ -26,8 +26,10 @@
    挙げられたものは、たとえ実装が容易でも作らない。「あると便利」は禁止。
 2. **データモデルにフィールドを追加しない。** 仕様書 §6 の定義がすべて
    （v3 での追加は `Emulator.paramDefs` と `Game.params` のみ）。
-3. **依存パッケージを勝手に追加しない。** v1 §1.2 の 5 パッケージ + `material_ui`
-   （Flutter 公式の Material パッケージ）の 6 つがすべて。
+3. **依存パッケージを勝手に追加しない。** v1 §1.2 の 5 パッケージ + Flutter 公式パッケージ
+   2 つ（`cupertino_ui` / `cupertino_icons`）がすべて。
+   `cupertino_ui` は Flutter 3.50 で `package:flutter/cupertino.dart` の代替となる公式分割パッケージ、
+   `cupertino_icons` は同アイコンフォント。
    特に Shift_JIS デコードのために charset 系パッケージを追加してはならない（→ §3 注意点 11）。
 4. **各フェーズの完了条件を検証してから次のフェーズへ進む。** 検証結果をユーザーに報告する。
 5. 迷ったら「よりシンプルな方」を選ぶ。それでも迷ったらユーザーに聞く。
@@ -41,7 +43,8 @@
 ### 0.3 環境の前提（v1 §1 から変更なし・要点のみ再掲）
 
 - Flutter **3.50.2**（fvm 固定）。**必ず `fvm flutter` / `fvm dart` を使う**。
-- 依存は path_provider / uuid / desktop_drop / file_selector / audioplayers / `material_ui` の 6 つのみ。
+- 依存は path_provider / uuid / desktop_drop / file_selector / audioplayers /
+  `cupertino_ui` / `cupertino_icons` の 7 つのみ。
 - 状態管理は `ChangeNotifier`（`LibraryModel`）+ `ListenableBuilder` のみ。
 - `fvm flutter analyze` の警告ゼロを維持（各フェーズ完了条件に含む）。
 - 動作確認・デバッグは Bash より **Dart MCP ツール**（analyze / ホットリロード /

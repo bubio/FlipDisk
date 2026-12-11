@@ -304,8 +304,7 @@ void main() {
       expect(url, isNot(contains('+')));
     });
 
-    test('空の choice パラメータはその arg 要素ごと消える（受け側は現設定を維持）',
-        () async {
+    test('空の choice パラメータはその arg 要素ごと消える（受け側は現設定を維持）', () async {
       final emptyClockGame = Game(
         id: 'g-3',
         title: 'Ys',

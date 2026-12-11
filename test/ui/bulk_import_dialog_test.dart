@@ -5,7 +5,8 @@ import 'package:flipdisk/library_model.dart';
 import 'package:flipdisk/models/param_def.dart';
 import 'package:flipdisk/services/app_paths.dart';
 import 'package:flipdisk/ui/dialogs/bulk_import_dialog.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flipdisk/ui/common/mac_controls.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _headerSize = 0x2B0;
@@ -40,19 +41,21 @@ Future<void> _pumpHost(
   addTearDown(tester.view.resetDevicePixelRatio);
 
   await tester.pumpWidget(
-    MaterialApp(
-      home: Scaffold(
-        body: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => openDialog(context),
-            child: const Text('open'),
+    CupertinoApp(
+      home: Builder(
+        builder: (context) => CupertinoPageScaffold(
+          child: Center(
+            child: CupertinoButton(
+              onPressed: () => openDialog(context),
+              child: const Text('open'),
+            ),
           ),
         ),
       ),
     ),
   );
   await tester.tap(find.text('open'));
-  // ダイアログ表示直後はスキャン中の CircularProgressIndicator（indeterminate）が
+  // ダイアログ表示直後はスキャン中の CupertinoActivityIndicator（indeterminate）が
   // 出るため、アニメーションが止まるのを待つ pumpAndSettle は使えない。
   await tester.pump();
 }
@@ -153,7 +156,7 @@ void main() {
     expect(find.text('ゲームA'), findsOneWidget);
     expect(find.text('ゲームB'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(FilledButton, '取込実行'));
+    await tester.tap(find.widgetWithText(MacButton, '取込実行'));
     await tester.pump();
 
     await _waitFor(
@@ -169,7 +172,7 @@ void main() {
     expect(arcus.emulatorId, xm8.id);
 
     // 同じフォルダを再度取込むと全件スキップされ、保存は増えない。
-    await tester.tap(find.widgetWithText(TextButton, '閉じる'));
+    await tester.tap(find.widgetWithText(MacButton, '閉じる'));
     await tester.pumpAndSettle();
 
     await _pumpHost(
@@ -181,7 +184,7 @@ void main() {
       ),
     );
     await _waitFor(tester, () => find.text('検出件数: 3 件').evaluate().isNotEmpty);
-    await tester.tap(find.widgetWithText(FilledButton, '取込実行'));
+    await tester.tap(find.widgetWithText(MacButton, '取込実行'));
     await tester.pump();
     await _waitFor(
       tester,

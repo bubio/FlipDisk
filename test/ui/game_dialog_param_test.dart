@@ -5,8 +5,9 @@ import 'package:flipdisk/library_model.dart';
 import 'package:flipdisk/models/param_def.dart';
 import 'package:flipdisk/services/app_paths.dart';
 import 'package:flipdisk/services/placeholder.dart';
+import 'package:flipdisk/ui/common/mac_controls.dart';
 import 'package:flipdisk/ui/dialogs/game_dialog.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _headerSize = 0x2B0;
@@ -44,12 +45,14 @@ Future<void> _pumpHost(
   addTearDown(tester.view.resetDevicePixelRatio);
 
   await tester.pumpWidget(
-    MaterialApp(
-      home: Scaffold(
-        body: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => openDialog(context),
-            child: const Text('open'),
+    CupertinoApp(
+      home: Builder(
+        builder: (context) => CupertinoPageScaffold(
+          child: Center(
+            child: CupertinoButton(
+              onPressed: () => openDialog(context),
+              child: const Text('open'),
+            ),
           ),
         ),
       ),
@@ -145,7 +148,7 @@ void main() {
       expect(find.text('0: SYSTEM'), findsOneWidget);
       expect(find.text('1: MAP'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilledButton, '保存'));
+      await tester.tap(find.widgetWithText(MacButton, '保存'));
       await tester.pumpAndSettle();
 
       expect(model.games, hasLength(1));

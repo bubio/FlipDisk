@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../../services/launcher.dart';
 
@@ -10,13 +10,14 @@ Future<void> showLaunchErrorDialog(BuildContext context, LaunchResult result) {
     LaunchFailureReason.processStartFailed => 'プロセスの起動に失敗しました:\n${result.path}',
     null => '不明なエラーが発生しました。',
   };
-  return showDialog<void>(
+  return showCupertinoDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => CupertinoAlertDialog(
       title: const Text('起動に失敗しました'),
       content: Text(message),
       actions: [
-        TextButton(
+        CupertinoDialogAction(
+          isDefaultAction: true,
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('OK'),
         ),

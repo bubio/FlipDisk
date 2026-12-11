@@ -1,10 +1,12 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../../library_model.dart';
 import '../../models/emulator.dart';
 import '../../models/param_def.dart';
 import '../../services/bulk_import.dart';
 import '../../services/d88.dart';
+import '../common/mac_controls.dart';
+import '../common/mac_dialog.dart';
 
 /// フォルダドロップ時の一括取込ダイアログ（仕様書 §4.1.2）。
 Future<void> showBulkImportDialog({
@@ -12,7 +14,7 @@ Future<void> showBulkImportDialog({
   required LibraryModel model,
   required String folderPath,
 }) {
-  return showDialog<void>(
+  return showMacDialog<void>(
     context: context,
     builder: (context) =>
         _BulkImportDialog(model: model, folderPath: folderPath),
@@ -122,68 +124,90 @@ class _BulkImportDialogState extends State<_BulkImportDialog> {
 
     Widget content;
     if (result != null) {
-      content = Text('登録 ${result.added} 件 / スキップ ${result.skipped} 件');
+      content = Text(
+        '登録 ${result.added} 件 / スキップ ${result.skipped} 件',
+        style: macBodyStyle(context),
+      );
     } else if (candidates == null) {
       content = const SizedBox(
         height: 80,
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: CupertinoActivityIndicator()),
       );
     } else {
       content = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          DropdownButtonFormField<String>(
+          MacPopupButton<String>(
             key: const Key('bulkImportEmulatorDropdown'),
-            initialValue: _emulatorId,
-            decoration: const InputDecoration(labelText: 'Emulator'),
+            label: 'Emulator',
+            value: _emulatorId ?? '',
+            enabled: !_importing && emulators.isNotEmpty,
             items: [
               for (final emulator in emulators)
-                DropdownMenuItem(
-                  value: emulator.id,
-                  child: Text(emulator.name),
-                ),
+                MacPopupOption(emulator.id, emulator.name),
             ],
-            onChanged: _importing
-                ? null
-                : (value) => setState(() => _emulatorId = value),
+            onChanged: (value) => setState(() => _emulatorId = value),
           ),
-          const SizedBox(height: 8),
-          Text('検出件数: ${candidates.length} 件'),
+          const SizedBox(height: 10),
+          Text('検出件数: ${candidates.length} 件', style: macBodyStyle(context)),
           const SizedBox(height: 8),
           if (_importing) ...[
-            LinearProgressIndicator(
+            MacProgressBar(
               value: candidates.isEmpty
                   ? null
                   : _importProgress / candidates.length,
             ),
-            const SizedBox(height: 4),
-            Text('$_importProgress / ${candidates.length}'),
+            const SizedBox(height: 6),
+            Text(
+              '$_importProgress / ${candidates.length}',
+              style: macCaptionStyle(context),
+            ),
           ] else
             SizedBox(
               height: 240,
               child: candidates.isEmpty
-                  ? const Center(child: Text('対象 ROM が見つかりませんでした'))
+                  ? Center(
+                      child: Text(
+                        '対象 ROM が見つかりませんでした',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: CupertinoDynamicColor.resolve(
+                            CupertinoColors.secondaryLabel,
+                            context,
+                          ),
+                        ),
+                      ),
+                    )
                   : ListView.builder(
                       itemCount: candidates.length,
-                      itemBuilder: (context, index) =>
-                          Text(candidates[index].title),
+                      itemBuilder: (context, index) => Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Text(
+                          candidates[index].title,
+                          style: macBodyStyle(context),
+                        ),
+                      ),
                     ),
             ),
         ],
       );
     }
 
-    return AlertDialog(
-      title: const Text('フォルダ一括取込'),
-      content: SizedBox(width: 480, child: content),
+    return MacDialog(
+      title: 'フォルダ一括取込',
+      width: 500,
       actions: [
-        TextButton(
+        const Spacer(),
+        MacButton(
+          label: result != null ? '閉じる' : 'キャンセル',
           onPressed: _importing ? null : () => Navigator.of(context).pop(),
-          child: Text(result != null ? '閉じる' : 'キャンセル'),
         ),
-        if (result == null)
-          FilledButton(
+        if (result == null) ...[
+          const SizedBox(width: 4),
+          MacButton(
+            label: '取込実行',
+            style: MacButtonStyle.primary,
             onPressed:
                 (_importing ||
                     candidates == null ||
@@ -191,9 +215,10 @@ class _BulkImportDialogState extends State<_BulkImportDialog> {
                     _emulatorId == null)
                 ? null
                 : _import,
-            child: const Text('取込実行'),
           ),
+        ],
       ],
+      child: content,
     );
   }
 }

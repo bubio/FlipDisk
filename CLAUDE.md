@@ -78,7 +78,9 @@ fvm flutter build macos           # リリースビルド
 ## 技術スタック（確定）
 
 - **Flutter 3.50.2（fvm 固定）/ Dart 3.14**。対象: macOS (Intel/Apple silicon), Windows (x64/arm64), Linux (x64/arm64)
-- 依存パッケージは開発計画書 §1.2 の 5 つ + `material_ui`（Flutter 公式の Material パッケージ）の 6 つのみ（path_provider / uuid / desktop_drop / file_selector / audioplayers / material_ui）。**勝手に追加しない**
+- UI は **Cupertino ベース**（`cupertino_ui`）。macOS 風の見た目を全 OS 共通で使う（Platform 分岐しない）。
+  macOS のみ、タイトルバーを透過して Flutter 側のツールバーと一体化する（`MainFlutterWindow.swift`）
+- 依存パッケージは開発計画書 §1.2 の 5 つ + Flutter 公式パッケージ 2 つのみ（path_provider / uuid / desktop_drop / file_selector / audioplayers / cupertino_ui / cupertino_icons）。`cupertino_ui` は Flutter 3.50 で `package:flutter/cupertino.dart` の代替となる公式分割パッケージ、`cupertino_icons` は同アイコンフォント。**これ以上は勝手に追加しない**
 - 状態管理は `ChangeNotifier` + `ListenableBuilder` のみ。状態管理パッケージは使わない
 - ディレクトリ構成・フェーズ順序は開発計画書 §1.4 / §2 に固定されている
 
@@ -95,7 +97,8 @@ fvm flutter build macos           # リリースビルド
 - `lib/library_model.dart`: 唯一の `ChangeNotifier`。UI から呼ばれる全ての操作
   （追加・更新・削除・起動・並び替え・一括追加 `addGames` 等）はここを経由し、変更のたびに
   `library_store` へ即時保存する（`addGames` は一括分をまとめて 1 回だけ保存する）
-- `lib/ui/`: `shelf/`（Cover Flow 型の棚本体）/ `dialogs/`（ゲーム・エミュレータの登録編集
+- `lib/ui/`: `common/`（macOS 風の共通部品 `mac_controls.dart` / `mac_dialog.dart` /
+  `mac_menu.dart`）/ `shelf/`（Cover Flow 型の棚本体）/ `dialogs/`（ゲーム・エミュレータの登録編集
   ＝ `paramDefs`/params 編集含む、フォルダ一括取込、エラー表示）/ `settings/`（設定ダイアログ）。
   すべて `LibraryModel` を受け取って表示するだけで、状態は持たせない
   （`ShelfView` のアニメーション用一時状態を除く）
