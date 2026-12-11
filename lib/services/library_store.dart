@@ -19,6 +19,11 @@ class LibraryStore {
 
   final AppPaths paths;
 
+  /// 保存を直列化するためのチェーン。同じ `.tmp` ファイルを使うため、
+  /// 保存同士が重なると先に終わった方が tmp をリネームで消し、
+  /// 後から来た方が PathNotFoundException になる。
+  Future<void> _saveChain = Future.value();
+
   Future<LibraryLoadResult> load() async {
     final file = paths.libraryFile;
     if (!await file.exists()) {
@@ -42,7 +47,14 @@ class LibraryStore {
     }
   }
 
-  Future<void> save(LibraryData data) async {
+  Future<void> save(LibraryData data) {
+    final run = _saveChain.then((_) => _saveNow(data));
+    // 失敗してもチェーン自体は止めない。
+    _saveChain = run.catchError((_) {});
+    return run;
+  }
+
+  Future<void> _saveNow(LibraryData data) async {
     final file = paths.libraryFile;
     final tmpFile = File('${file.path}.tmp');
     await tmpFile.writeAsString(jsonEncode(data.toJson()));

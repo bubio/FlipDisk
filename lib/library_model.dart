@@ -214,11 +214,16 @@ class LibraryModel extends ChangeNotifier {
     await _persist();
   }
 
+  /// 選択位置はメモリ上のみ更新し、保存はアプリ終了時にまとめて行う
+  /// （キー連打のたびに library.json 全体を書き直さないため）。
   Future<void> setSelectedGameId(String? id) async {
     if (_data.selectedGameId == id) return;
     _data.selectedGameId = id;
-    await _persist();
+    notifyListeners();
   }
+
+  /// 現在の状態を即時保存する。アプリ終了時に選択位置を残すために使う。
+  Future<void> persistNow() => _store.save(_data);
 
   Future<launcher.LaunchResult> launchGame(Game game) async {
     final emulator = emulatorById(game.emulatorId);

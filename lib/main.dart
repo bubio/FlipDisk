@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -71,6 +72,26 @@ class _LibraryView extends StatefulWidget {
 
 class _LibraryViewState extends State<_LibraryView> {
   static const _imageExtensions = {'png', 'jpg', 'jpeg', 'webp'};
+
+  late final AppLifecycleListener _lifecycleListener;
+
+  @override
+  void initState() {
+    super.initState();
+    // 選択位置は終了時にまとめて保存する。
+    _lifecycleListener = AppLifecycleListener(
+      onExitRequested: () async {
+        await widget.model.persistNow();
+        return AppExitResponse.exit;
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycleListener.dispose();
+    super.dispose();
+  }
 
   Future<void> _handleDrop(DropDoneDetails details) async {
     for (final file in details.files) {
