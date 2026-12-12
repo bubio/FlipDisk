@@ -37,19 +37,39 @@ class LibraryModel extends ChangeNotifier {
   AppPaths get paths => _paths;
   List<Emulator> get emulators => List.unmodifiable(_data.emulators);
   String? get selectedGameId => _data.selectedGameId;
-  SortOrder get sortOrder => _data.sortOrder;
+  GameSortKey get sortKey => _data.sortKey;
+  bool get sortAscending => _data.sortAscending;
   bool get soundEnabled => _data.soundEnabled;
 
-  /// 現在のソート順で並べたゲーム一覧（仕様書 §4.4）。
+  /// 現在の並び順で並べたゲーム一覧（仕様書 §4.4）。
   List<Game> get games {
+    final names = {for (final e in _data.emulators) e.id: e.name};
     final list = List<Game>.from(_data.games)
-      ..sort((a, b) => compareGamesForSort(a, b, _data.sortOrder));
+      ..sort(
+        (a, b) => compareGamesForSort(
+          a,
+          b,
+          _data.sortKey,
+          ascending: _data.sortAscending,
+          emulatorName: (id) => names[id] ?? '',
+        ),
+      );
     return List.unmodifiable(list);
   }
 
-  Future<void> setSortOrder(SortOrder order) async {
-    if (_data.sortOrder == order) return;
-    _data.sortOrder = order;
+  /// 同じ列なら昇順・降順を反転し、別の列ならその列の既定方向で並べる。
+  Future<void> toggleSort(GameSortKey key) async {
+    final sameKey = _data.sortKey == key;
+    await setSort(
+      key,
+      ascending: sameKey ? !_data.sortAscending : defaultSortAscending(key),
+    );
+  }
+
+  Future<void> setSort(GameSortKey key, {required bool ascending}) async {
+    if (_data.sortKey == key && _data.sortAscending == ascending) return;
+    _data.sortKey = key;
+    _data.sortAscending = ascending;
     await _persist();
   }
 

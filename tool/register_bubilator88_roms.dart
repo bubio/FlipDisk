@@ -68,7 +68,8 @@ Future<void> main(List<String> args) async {
   final data = LibraryData(
     emulators: [emulator],
     games: games,
-    sortOrder: SortOrder.title,
+    sortKey: GameSortKey.title,
+    sortAscending: true,
   );
 
   final outFile = File(outPath);

@@ -31,8 +31,7 @@ Future<void> main(List<String> args) async {
     // イメージ番号を省略すると、複数面 d88 は drive 1: に 1 面目・drive 2: に
     // 2 面目が自動で載る（単一面なら drive 2: は空）ので、bank/disk1 の
     // パラメータは不要になった。
-    arguments:
-        'bubilator88://boot?arg=-{system}&arg=-{clock}mhz&arg={rom}',
+    arguments: 'bubilator88://boot?arg=-{system}&arg=-{clock}mhz&arg={rom}',
     launchMode: LaunchMode.url,
     paramDefs: [
       ParamDef(
@@ -128,7 +127,8 @@ Future<void> main(List<String> args) async {
   final data = LibraryData(
     emulators: [emulator],
     games: games,
-    sortOrder: SortOrder.title,
+    sortKey: GameSortKey.title,
+    sortAscending: true,
   );
   await File(outPath).writeAsString(jsonEncode(data.toJson()));
 

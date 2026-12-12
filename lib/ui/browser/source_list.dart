@@ -2,32 +2,91 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../../models/emulator.dart';
 import '../../models/game.dart';
+import '../../services/search.dart';
 import '../common/mac_controls.dart';
 
-/// iTunes の「ソース」に相当する左側の一覧（仕様書 §5.1）。
-/// 「すべてのゲーム」と、登録済みエミュレータ別の件数を表示する。
-class SourceListView extends StatelessWidget {
+/// 左ペイン（ツリービュー）の絞り込み軸。
+enum SourceDimension { all, emulator, genre, publisher }
+
+/// ツリーで選択中のノード。`all` 以外は [value] に絞り込み値を保持する
+/// （エミュレーターは id、ジャンル / 発売元は表示文字列）。
+class SourceSelection {
+  const SourceSelection.all() : dimension = SourceDimension.all, value = null;
+
+  const SourceSelection(this.dimension, this.value);
+
+  final SourceDimension dimension;
+  final String? value;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SourceSelection &&
+      other.dimension == dimension &&
+      other.value == value;
+
+  @override
+  int get hashCode => Object.hash(dimension, value);
+}
+
+/// iTunes の「ソース」に相当する左側のツリービュー（仕様書 §5.1）。
+/// 「すべてのゲーム」の下に、エミュレーター / ジャンル / 発売元の
+/// グループとその値を並べる。
+class SourceListView extends StatefulWidget {
   const SourceListView({
     super.key,
     required this.emulators,
     required this.games,
-    required this.selectedEmulatorId,
+    required this.selection,
     required this.onSelect,
   });
 
   final List<Emulator> emulators;
   final List<Game> games;
+  final SourceSelection selection;
+  final ValueChanged<SourceSelection> onSelect;
 
-  /// null は「すべてのゲーム」。
-  final String? selectedEmulatorId;
-  final ValueChanged<String?> onSelect;
+  @override
+  State<SourceListView> createState() => _SourceListViewState();
+}
+
+class _SourceListViewState extends State<SourceListView> {
+  /// 既定ではエミュレーターだけを開いておく（従来の見た目を保つ）。
+  final Set<SourceDimension> _expanded = {SourceDimension.emulator};
 
   @override
   Widget build(BuildContext context) {
-    final counts = <String, int>{};
-    for (final game in games) {
-      counts.update(game.emulatorId, (value) => value + 1, ifAbsent: () => 1);
+    final emulatorCounts = <String, int>{};
+    final genreCounts = <String, int>{};
+    final publisherCounts = <String, int>{};
+    for (final game in widget.games) {
+      emulatorCounts.update(
+        game.emulatorId,
+        (value) => value + 1,
+        ifAbsent: () => 1,
+      );
+      final genre = _groupOf(game.genre);
+      if (genre != null) {
+        genreCounts.update(genre, (value) => value + 1, ifAbsent: () => 1);
+      }
+      final publisher = _groupOf(game.publisher);
+      if (publisher != null) {
+        publisherCounts.update(
+          publisher,
+          (value) => value + 1,
+          ifAbsent: () => 1,
+        );
+      }
     }
+
+    final emulatorEntries = [
+      for (final emulator in widget.emulators)
+        if ((emulatorCounts[emulator.id] ?? 0) > 0)
+          (
+            label: emulator.name,
+            count: emulatorCounts[emulator.id]!,
+            id: emulator.id,
+          ),
+    ];
 
     return Container(
       color: CupertinoDynamicColor.resolve(
@@ -45,22 +104,43 @@ class SourceListView extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
               children: [
-                _SourceRow(
+                _TreeRow(
                   label: 'すべてのゲーム',
                   icon: CupertinoIcons.square_grid_2x2,
-                  count: games.length,
-                  selected: selectedEmulatorId == null,
-                  onTap: () => onSelect(null),
+                  count: widget.games.length,
+                  selected: widget.selection.dimension == SourceDimension.all,
+                  onTap: () => widget.onSelect(const SourceSelection.all()),
                 ),
-                for (final emulator in emulators)
-                  if ((counts[emulator.id] ?? 0) > 0)
-                    _SourceRow(
-                      label: emulator.name,
-                      icon: CupertinoIcons.game_controller,
-                      count: counts[emulator.id]!,
-                      selected: selectedEmulatorId == emulator.id,
-                      onTap: () => onSelect(emulator.id),
-                    ),
+                _group(
+                  dimension: SourceDimension.emulator,
+                  label: 'エミュレーター',
+                  icon: CupertinoIcons.game_controller,
+                  count: emulatorEntries.fold(0, (sum, e) => sum + e.count),
+                  children: [
+                    for (final entry in emulatorEntries)
+                      _leaf(
+                        dimension: SourceDimension.emulator,
+                        value: entry.id,
+                        label: entry.label,
+                        icon: CupertinoIcons.game_controller,
+                        count: entry.count,
+                      ),
+                  ],
+                ),
+                _group(
+                  dimension: SourceDimension.genre,
+                  label: 'ジャンル',
+                  icon: CupertinoIcons.tag,
+                  count: genreCounts.values.fold(0, (sum, n) => sum + n),
+                  children: _leaves(SourceDimension.genre, genreCounts),
+                ),
+                _group(
+                  dimension: SourceDimension.publisher,
+                  label: '発売元',
+                  icon: CupertinoIcons.briefcase,
+                  count: publisherCounts.values.fold(0, (sum, n) => sum + n),
+                  children: _leaves(SourceDimension.publisher, publisherCounts),
+                ),
               ],
             ),
           ),
@@ -68,28 +148,102 @@ class SourceListView extends StatelessWidget {
       ),
     );
   }
+
+  Widget _group({
+    required SourceDimension dimension,
+    required String label,
+    required IconData icon,
+    required int count,
+    required List<Widget> children,
+  }) {
+    final expanded = _expanded.contains(dimension);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _TreeRow(
+          label: label,
+          icon: icon,
+          count: count,
+          expanded: expanded,
+          onTap: () => setState(() {
+            if (!_expanded.remove(dimension)) _expanded.add(dimension);
+          }),
+        ),
+        if (expanded) ...children,
+      ],
+    );
+  }
+
+  List<Widget> _leaves(SourceDimension dimension, Map<String, int> counts) {
+    final entries = counts.entries.toList()
+      ..sort((a, b) => normalize(a.key).compareTo(normalize(b.key)));
+    if (entries.isEmpty) {
+      return [_TreeRow(label: '（なし）', depth: 1, muted: true)];
+    }
+    return [
+      for (final entry in entries)
+        _leaf(
+          dimension: dimension,
+          value: entry.key,
+          label: entry.key,
+          icon: dimension == SourceDimension.genre
+              ? CupertinoIcons.tag
+              : CupertinoIcons.briefcase,
+          count: entry.value,
+        ),
+    ];
+  }
+
+  Widget _leaf({
+    required SourceDimension dimension,
+    required String value,
+    required String label,
+    required IconData icon,
+    required int count,
+  }) {
+    return _TreeRow(
+      label: label,
+      icon: icon,
+      depth: 1,
+      count: count,
+      selected: widget.selection == SourceSelection(dimension, value),
+      onTap: () => widget.onSelect(SourceSelection(dimension, value)),
+    );
+  }
 }
 
-class _SourceRow extends StatefulWidget {
-  const _SourceRow({
+/// グループ化用に前後空白を除いた値。空文字は「未設定」として扱わない。
+String? _groupOf(String? value) {
+  final trimmed = value?.trim();
+  return trimmed == null || trimmed.isEmpty ? null : trimmed;
+}
+
+class _TreeRow extends StatefulWidget {
+  const _TreeRow({
     required this.label,
-    required this.icon,
-    required this.count,
-    required this.selected,
-    required this.onTap,
+    this.icon,
+    this.count,
+    this.depth = 0,
+    this.expanded,
+    this.selected = false,
+    this.muted = false,
+    this.onTap,
   });
 
   final String label;
-  final IconData icon;
-  final int count;
+  final IconData? icon;
+  final int? count;
+  final int depth;
+  final bool? expanded;
   final bool selected;
-  final VoidCallback onTap;
+  final bool muted;
+  final VoidCallback? onTap;
 
   @override
-  State<_SourceRow> createState() => _SourceRowState();
+  State<_TreeRow> createState() => _TreeRowState();
 }
 
-class _SourceRowState extends State<_SourceRow> {
+class _TreeRowState extends State<_TreeRow> {
   bool _hovered = false;
 
   @override
@@ -100,6 +254,8 @@ class _SourceRowState extends State<_SourceRow> {
     );
     final label = widget.selected
         ? CupertinoColors.white
+        : widget.muted
+        ? CupertinoDynamicColor.resolve(CupertinoColors.tertiaryLabel, context)
         : CupertinoDynamicColor.resolve(CupertinoColors.label, context);
     final secondary = widget.selected
         ? const Color(0xCCFFFFFF)
@@ -107,9 +263,12 @@ class _SourceRowState extends State<_SourceRow> {
             CupertinoColors.secondaryLabel,
             context,
           );
+    final expanded = widget.expanded;
 
     return MouseRegion(
-      cursor: SystemMouseCursors.click,
+      cursor: widget.onTap == null
+          ? SystemMouseCursors.basic
+          : SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
@@ -118,11 +277,11 @@ class _SourceRowState extends State<_SourceRow> {
         child: Container(
           height: 24,
           margin: const EdgeInsets.symmetric(vertical: 1),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: EdgeInsets.only(left: 6 + widget.depth * 14, right: 8),
           decoration: BoxDecoration(
             color: widget.selected
                 ? accent
-                : _hovered
+                : _hovered && widget.onTap != null
                 ? CupertinoDynamicColor.resolve(
                     CupertinoColors.systemFill,
                     context,
@@ -132,8 +291,22 @@ class _SourceRowState extends State<_SourceRow> {
           ),
           child: Row(
             children: [
-              Icon(widget.icon, size: 13, color: secondary),
-              const SizedBox(width: 7),
+              SizedBox(
+                width: 13,
+                child: expanded == null
+                    ? null
+                    : Icon(
+                        expanded
+                            ? CupertinoIcons.chevron_down
+                            : CupertinoIcons.chevron_right,
+                        size: 10,
+                        color: secondary,
+                      ),
+              ),
+              if (widget.icon != null) ...[
+                Icon(widget.icon, size: 13, color: secondary),
+                const SizedBox(width: 6),
+              ],
               Expanded(
                 child: Text(
                   widget.label,
@@ -148,11 +321,13 @@ class _SourceRowState extends State<_SourceRow> {
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
-              Text(
-                '${widget.count}',
-                style: TextStyle(fontSize: 11, color: secondary),
-              ),
+              if (widget.count != null) ...[
+                const SizedBox(width: 6),
+                Text(
+                  '${widget.count}',
+                  style: TextStyle(fontSize: 11, color: secondary),
+                ),
+              ],
             ],
           ),
         ),

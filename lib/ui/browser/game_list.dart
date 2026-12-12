@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../../models/game.dart';
+import '../../models/library_data.dart';
 
 /// 一覧の行高（仕様書 §5.1）。
 const gameListRowHeight = 24.0;
@@ -13,16 +14,22 @@ class GameListView extends StatefulWidget {
     required this.games,
     required this.selectedGameId,
     required this.emulatorNames,
+    required this.sortKey,
+    required this.sortAscending,
     required this.onSelect,
     required this.onLaunch,
+    required this.onSort,
     required this.onContextMenu,
   });
 
   final List<Game> games;
   final String? selectedGameId;
   final Map<String, String> emulatorNames;
+  final GameSortKey sortKey;
+  final bool sortAscending;
   final ValueChanged<Game> onSelect;
   final ValueChanged<Game> onLaunch;
+  final ValueChanged<GameSortKey> onSort;
   final void Function(Game game, Offset globalPosition) onContextMenu;
 
   @override
@@ -104,7 +111,12 @@ class _GameListViewState extends State<GameListView> {
         final compact = constraints.maxWidth < 760;
         return Column(
           children: [
-            _ListHeader(compact: compact),
+            _ListHeader(
+              compact: compact,
+              sortKey: widget.sortKey,
+              sortAscending: widget.sortAscending,
+              onSort: widget.onSort,
+            ),
             Expanded(
               child: widget.games.isEmpty
                   ? Center(
@@ -149,9 +161,17 @@ class _GameListViewState extends State<GameListView> {
 }
 
 class _ListHeader extends StatelessWidget {
-  const _ListHeader({required this.compact});
+  const _ListHeader({
+    required this.compact,
+    required this.sortKey,
+    required this.sortAscending,
+    required this.onSort,
+  });
 
   final bool compact;
+  final GameSortKey sortKey;
+  final bool sortAscending;
+  final ValueChanged<GameSortKey> onSort;
 
   @override
   Widget build(BuildContext context) {
@@ -163,9 +183,20 @@ class _ListHeader extends StatelessWidget {
         context,
       ),
     );
+    Widget cell(int flex, String label, GameSortKey key) => Expanded(
+      flex: flex,
+      child: _SortHeaderCell(
+        label: label,
+        style: style,
+        active: sortKey == key,
+        ascending: sortAscending,
+        onTap: () => onSort(key),
+      ),
+    );
+
     return Container(
       height: 22,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(
         color: CupertinoDynamicColor.resolve(
           CupertinoColors.secondarySystemBackground,
@@ -182,16 +213,103 @@ class _ListHeader extends StatelessWidget {
         ),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(flex: 5, child: Text('タイトル', style: style)),
-          Expanded(flex: 2, child: Text('発売年', style: style)),
+          cell(5, 'タイトル', GameSortKey.title),
+          cell(2, '発売年', GameSortKey.releaseYear),
           if (!compact) ...[
-            Expanded(flex: 3, child: Text('発売元', style: style)),
-            Expanded(flex: 2, child: Text('ジャンル', style: style)),
+            cell(3, '発売元', GameSortKey.publisher),
+            cell(2, 'ジャンル', GameSortKey.genre),
           ],
-          Expanded(flex: 2, child: Text('エミュレータ', style: style)),
-          Expanded(flex: 2, child: Text('最終プレイ', style: style)),
+          cell(2, 'エミュレータ', GameSortKey.emulator),
+          cell(2, '最終プレイ', GameSortKey.lastPlayed),
         ],
+      ),
+    );
+  }
+}
+
+/// ヘッダの 1 列。クリックでその列の昇順・降順を切り替える。
+/// 有効な列だけ矢印を出し、ラベルの位置が動かないよう矢印の幅は常に確保する。
+class _SortHeaderCell extends StatefulWidget {
+  const _SortHeaderCell({
+    required this.label,
+    required this.style,
+    required this.active,
+    required this.ascending,
+    required this.onTap,
+  });
+
+  final String label;
+  final TextStyle style;
+  final bool active;
+  final bool ascending;
+  final VoidCallback onTap;
+
+  @override
+  State<_SortHeaderCell> createState() => _SortHeaderCellState();
+}
+
+class _SortHeaderCellState extends State<_SortHeaderCell> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final activeColor = CupertinoDynamicColor.resolve(
+      CupertinoColors.activeBlue,
+      context,
+    );
+    final color = widget.active
+        ? activeColor
+        : CupertinoDynamicColor.resolve(
+            _hovered ? CupertinoColors.label : CupertinoColors.secondaryLabel,
+            context,
+          );
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 2),
+          padding: const EdgeInsets.only(left: 4),
+          decoration: BoxDecoration(
+            color: _hovered
+                ? CupertinoDynamicColor.resolve(
+                    CupertinoColors.systemFill,
+                    context,
+                  )
+                : null,
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: widget.style.copyWith(color: color),
+                ),
+              ),
+              SizedBox(
+                width: 12,
+                child: widget.active
+                    ? Icon(
+                        widget.ascending
+                            ? CupertinoIcons.arrow_up
+                            : CupertinoIcons.arrow_down,
+                        size: 9,
+                        color: color,
+                      )
+                    : null,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -20,6 +20,10 @@ class LaunchResult {
   bool get isSuccess => reason == null;
 }
 
+/// URL を OS へ渡す処理。テストでは実アプリ（bubilator88 等）を起動しないよう
+/// 差し替えるために注入できる。
+typedef UrlOpener = Future<void> Function(String url);
+
 /// 起動前チェック（executable / romPath の存在確認）を行い、問題なければ
 /// プレースホルダー展開済みの引数でプロセスを起動する（仕様書 §4.5）。
 /// 起動したプロセスの監視・制御はしない。
@@ -27,6 +31,7 @@ Future<LaunchResult> launchGame({
   required Game game,
   required Emulator emulator,
   required AppPaths paths,
+  UrlOpener? openUrl,
 }) async {
   final executablePath = emulator.executable;
   final executableExists =
@@ -57,7 +62,7 @@ Future<LaunchResult> launchGame({
         paths: paths,
         paramDefs: emulator.paramDefs,
       );
-      await _openUrl(url);
+      await (openUrl ?? _openUrl)(url);
       return const LaunchResult.success();
     }
 

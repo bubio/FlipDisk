@@ -163,7 +163,8 @@ void main() {
           ),
         ],
         selectedGameId: 'g1',
-        sortOrder: SortOrder.title,
+        sortKey: GameSortKey.title,
+        sortAscending: true,
         soundEnabled: false,
       );
       final json = data.toJson();
@@ -201,7 +202,8 @@ void main() {
           ),
         ],
         selectedGameId: 'g1',
-        sortOrder: SortOrder.recentlyPlayed,
+        sortKey: GameSortKey.lastPlayed,
+        sortAscending: false,
         soundEnabled: true,
       );
 

@@ -41,7 +41,7 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
   double _listFraction = 0.45;
 
   /// null は「すべてのゲーム」。
-  String? _sourceEmulatorId;
+  SourceSelection _selection = const SourceSelection.all();
 
   @override
   void dispose() {
@@ -51,9 +51,22 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
 
   List<Game> get _games {
     var games = widget.model.games;
-    final sourceId = _sourceEmulatorId;
-    if (sourceId != null) {
-      games = games.where((game) => game.emulatorId == sourceId).toList();
+    final selection = _selection;
+    switch (selection.dimension) {
+      case SourceDimension.all:
+        break;
+      case SourceDimension.emulator:
+        games = games
+            .where((game) => game.emulatorId == selection.value)
+            .toList();
+      case SourceDimension.genre:
+        games = games
+            .where((game) => _groupOf(game.genre) == selection.value)
+            .toList();
+      case SourceDimension.publisher:
+        games = games
+            .where((game) => _groupOf(game.publisher) == selection.value)
+            .toList();
     }
     if (widget.searchQuery.isNotEmpty) {
       games = games
@@ -188,16 +201,9 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
     _selectIndex((index + delta).clamp(0, games.length - 1));
   }
 
-  Future<void> _cycleSortOrder() async {
-    final next = widget.model.sortOrder == SortOrder.recentlyPlayed
-        ? SortOrder.title
-        : SortOrder.recentlyPlayed;
-    await widget.model.setSortOrder(next);
-  }
-
-  void _selectSource(String? emulatorId) {
-    if (_sourceEmulatorId == emulatorId) return;
-    setState(() => _sourceEmulatorId = emulatorId);
+  void _selectSource(SourceSelection selection) {
+    if (_selection == selection) return;
+    setState(() => _selection = selection);
   }
 
   @override
@@ -234,7 +240,7 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
                           child: SourceListView(
                             emulators: widget.model.emulators,
                             games: widget.model.games,
-                            selectedEmulatorId: _sourceEmulatorId,
+                            selection: _selection,
                             onSelect: _selectSource,
                           ),
                         ),
@@ -319,8 +325,11 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
                 games: games,
                 selectedGameId: selectedGameId,
                 emulatorNames: emulatorNames,
+                sortKey: widget.model.sortKey,
+                sortAscending: widget.model.sortAscending,
                 onSelect: (game) => _selectIndex(games.indexOf(game)),
                 onLaunch: _launch,
+                onSort: widget.model.toggleSort,
                 onContextMenu: _showContextMenu,
               ),
             ),
@@ -331,15 +340,11 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
   }
 
   Widget _buildStatusBar(List<Game> games, int selectedIndex) {
-    final isRecent = widget.model.sortOrder == SortOrder.recentlyPlayed;
     final status = games.isEmpty
         ? '0 本'
         : '${games.length} 本中 ${selectedIndex + 1} 本を選択';
     // 幅 900px 未満ではソース一覧を畳むため、選択中のソース名をここでも示す。
-    final sourceId = _sourceEmulatorId;
-    final sourceName = sourceId == null
-        ? null
-        : widget.model.emulatorById(sourceId)?.name;
+    final sourceName = _sourceName;
     final statusText = sourceName == null ? status : '$sourceName  ·  $status';
     return Container(
       height: 28,
@@ -362,15 +367,44 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
       child: Row(
         children: [
           Expanded(child: Text(statusText, style: macCaptionStyle(context))),
-          MacButton(
-            label: isRecent ? '最近遊んだ順' : 'タイトル順',
-            icon: isRecent ? CupertinoIcons.clock : CupertinoIcons.textformat,
-            onPressed: _cycleSortOrder,
-          ),
+          Text(_sortLabel, style: macCaptionStyle(context)),
         ],
       ),
     );
   }
+
+  /// ステータスバー用のソース名。`all` のときは表示しない。
+  String? get _sourceName {
+    final selection = _selection;
+    switch (selection.dimension) {
+      case SourceDimension.all:
+        return null;
+      case SourceDimension.emulator:
+        return widget.model.emulatorById(selection.value!)?.name;
+      case SourceDimension.genre:
+        return 'ジャンル: ${selection.value}';
+      case SourceDimension.publisher:
+        return '発売元: ${selection.value}';
+    }
+  }
+
+  String get _sortLabel {
+    final name = switch (widget.model.sortKey) {
+      GameSortKey.title => 'タイトル',
+      GameSortKey.releaseYear => '発売年',
+      GameSortKey.publisher => '発売元',
+      GameSortKey.genre => 'ジャンル',
+      GameSortKey.emulator => 'エミュレータ',
+      GameSortKey.lastPlayed => '最終プレイ',
+    };
+    return '$name ${widget.model.sortAscending ? '▲' : '▼'}';
+  }
+}
+
+/// グループ化用に前後空白を除いた値。空文字は未設定として扱う。
+String? _groupOf(String? value) {
+  final trimmed = value?.trim();
+  return trimmed == null || trimmed.isEmpty ? null : trimmed;
 }
 
 /// フローと一覧の境界をドラッグして高さ比を変えるつまみ。

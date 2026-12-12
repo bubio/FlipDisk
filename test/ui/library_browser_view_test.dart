@@ -6,6 +6,7 @@ import 'package:flipdisk/models/game.dart';
 import 'package:flipdisk/models/library_data.dart';
 import 'package:flipdisk/services/app_paths.dart';
 import 'package:flipdisk/ui/browser/library_browser_view.dart';
+import 'package:flipdisk/ui/browser/source_list.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -119,6 +120,49 @@ void main() {
     expect(find.text('3 本中 1 本を選択'), findsOneWidget);
   });
 
+  testWidgets('ツリーのジャンル・発売元で絞り込める', (tester) async {
+    await pumpBrowser(tester);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SourceListView),
+        matching: find.text('ジャンル'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SourceListView),
+        matching: find.text('RPG'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dragon Slayer'), findsWidgets);
+    expect(find.text('Ys'), findsWidgets);
+    expect(find.text('Snatcher'), findsNothing);
+    expect(find.textContaining('ジャンル: RPG'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SourceListView),
+        matching: find.text('発売元'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SourceListView),
+        matching: find.text('Konami'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Snatcher'), findsWidgets);
+    expect(find.text('Dragon Slayer'), findsNothing);
+    expect(find.textContaining('発売元: Konami'), findsOneWidget);
+  });
+
   testWidgets('一覧の行クリックで選択がフローと同期する', (tester) async {
     await pumpBrowser(tester);
 
@@ -174,18 +218,42 @@ void main() {
     );
   });
 
-  testWidgets('並び順トグルで最近遊んだ順とタイトル順を切り替えられる', (tester) async {
+  testWidgets('ヘッダクリックで昇順・降順を切り替えられる', (tester) async {
     await pumpBrowser(tester);
-    expect(model.sortOrder, SortOrder.recentlyPlayed);
+    expect(model.sortKey, GameSortKey.lastPlayed);
+    expect(model.sortAscending, isFalse);
 
-    await tester.runAsync(() async {
-      await tester.tap(find.text('最近遊んだ順'));
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-    });
+    await tester.tap(find.text('発売年'));
     await tester.pumpAndSettle();
 
-    expect(model.sortOrder, SortOrder.title);
-    expect(find.text('タイトル順'), findsOneWidget);
+    expect(model.sortKey, GameSortKey.releaseYear);
+    expect(model.sortAscending, isTrue);
+    expect(model.games.map((game) => game.title), [
+      'Dragon Slayer',
+      'Ys',
+      'Snatcher',
+    ]);
+
+    await tester.tap(find.text('発売年'));
+    await tester.pumpAndSettle();
+
+    expect(model.sortAscending, isFalse);
+    expect(model.games.map((game) => game.title), [
+      'Snatcher',
+      'Ys',
+      'Dragon Slayer',
+    ]);
+
+    await tester.tap(find.text('タイトル'));
+    await tester.pumpAndSettle();
+
+    expect(model.sortKey, GameSortKey.title);
+    expect(model.sortAscending, isTrue);
+    expect(model.games.map((game) => game.title), [
+      'Dragon Slayer',
+      'Snatcher',
+      'Ys',
+    ]);
   });
 
   testWidgets('最小ウィンドウサイズではソース一覧を畳み、レイアウトが崩れない', (tester) async {

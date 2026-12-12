@@ -111,7 +111,7 @@ void main() {
       id: 'e1',
       name: 'Bubilator88',
       executable: appDir.path,
-      arguments: 'bubilator88://boot?disk0={rom}&system={system}',
+      arguments: 'bubilator88://boot?arg=-{system}&arg={rom}',
       launchMode: LaunchMode.url,
       paramDefs: [
         ParamDef(
@@ -131,13 +131,21 @@ void main() {
     );
     await File(game.romPath).writeAsString('dummy');
 
+    // 実際の `open` を呼ぶとハンドラ登録済みの Bubilator が起動してしまうため、
+    // URL を記録するだけのダミーに差し替える（テストがユーザーの作業を邪魔しない）。
+    String? openedUrl;
     final result = await launchGame(
       game: game,
       emulator: emulator,
       paths: paths,
+      openUrl: (url) async => openedUrl = url,
     );
 
-    // `open <url>` はハンドラ未登録でもプロセス起動自体は成功する（macOS）。
     expect(result.isSuccess, isTrue);
+    expect(
+      openedUrl,
+      'bubilator88://boot?'
+      'arg=-V2&arg=${Uri.encodeComponent(game.romPath)}',
+    );
   }, testOn: 'mac-os');
 }

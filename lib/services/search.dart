@@ -24,19 +24,76 @@ bool matchesQuery(String title, String query) {
   return normalize(title).contains(normalize(query));
 }
 
-/// 棚の並び順比較（仕様書 §4.4）。
-/// - [SortOrder.title]: 正規化タイトルの昇順。
-/// - [SortOrder.recentlyPlayed]: lastPlayedAt 降順。null（未プレイ）はタイトル順で末尾。
-int compareGamesForSort(Game a, Game b, SortOrder sortOrder) {
-  if (sortOrder == SortOrder.title) {
-    return normalize(a.title).compareTo(normalize(b.title));
+/// 一覧の並び順比較（仕様書 §4.4）。
+/// [key] の列で [ascending] の向きに並べる。値が無い（null / 空文字）行は
+/// 向きに関係なく末尾へ置き、同値なら正規化タイトルの昇順で安定させる。
+/// [emulatorName] はエミュレータ列の比較に使う（id → 表示名）。
+int compareGamesForSort(
+  Game a,
+  Game b,
+  GameSortKey key, {
+  bool ascending = true,
+  String Function(String emulatorId)? emulatorName,
+}) {
+  final aMissing = _isMissing(a, key, emulatorName);
+  final bMissing = _isMissing(b, key, emulatorName);
+  if (aMissing != bMissing) return aMissing ? 1 : -1;
+  if (!aMissing) {
+    final result = _comparePresent(a, b, key, emulatorName);
+    if (result != 0) return ascending ? result : -result;
   }
-  final aPlayed = a.lastPlayedAt;
-  final bPlayed = b.lastPlayedAt;
-  if (aPlayed == null && bPlayed == null) {
-    return normalize(a.title).compareTo(normalize(b.title));
-  }
-  if (aPlayed == null) return 1;
-  if (bPlayed == null) return -1;
-  return bPlayed.compareTo(aPlayed);
+  return normalize(a.title).compareTo(normalize(b.title));
 }
+
+bool _isMissing(
+  Game game,
+  GameSortKey key,
+  String Function(String emulatorId)? emulatorName,
+) {
+  switch (key) {
+    case GameSortKey.title:
+      return false;
+    case GameSortKey.releaseYear:
+      return game.releaseYear == null;
+    case GameSortKey.publisher:
+      return _isBlank(game.publisher);
+    case GameSortKey.genre:
+      return _isBlank(game.genre);
+    case GameSortKey.emulator:
+      return _isBlank(emulatorName?.call(game.emulatorId));
+    case GameSortKey.lastPlayed:
+      return game.lastPlayedAt == null;
+  }
+}
+
+int _comparePresent(
+  Game a,
+  Game b,
+  GameSortKey key,
+  String Function(String emulatorId)? emulatorName,
+) {
+  switch (key) {
+    case GameSortKey.title:
+      return normalize(a.title).compareTo(normalize(b.title));
+    case GameSortKey.releaseYear:
+      final byYear = a.releaseYear!.compareTo(b.releaseYear!);
+      if (byYear != 0) return byYear;
+      return (a.releaseMonth ?? 0).compareTo(b.releaseMonth ?? 0);
+    case GameSortKey.publisher:
+      return _compareText(a.publisher!, b.publisher!);
+    case GameSortKey.genre:
+      return _compareText(a.genre!, b.genre!);
+    case GameSortKey.emulator:
+      return _compareText(
+        emulatorName!.call(a.emulatorId),
+        emulatorName.call(b.emulatorId),
+      );
+    case GameSortKey.lastPlayed:
+      return a.lastPlayedAt!.compareTo(b.lastPlayedAt!);
+  }
+}
+
+bool _isBlank(String? value) => value == null || value.trim().isEmpty;
+
+int _compareText(String a, String b) =>
+    normalize(a.trim()).compareTo(normalize(b.trim()));
