@@ -98,10 +98,14 @@ fvm flutter build macos           # リリースビルド
   （追加・更新・削除・起動・並び替え・一括追加 `addGames` 等）はここを経由し、変更のたびに
   `library_store` へ即時保存する（`addGames` は一括分をまとめて 1 回だけ保存する）
 - `lib/ui/`: `common/`（macOS 風の共通部品 `mac_controls.dart` / `mac_dialog.dart` /
-  `mac_menu.dart`）/ `shelf/`（Cover Flow 型の棚本体）/ `detail/`（ゲーム詳細画面。
-  棚の中央カードをクリックすると開き、Hero でカバーが繋がる）/ `dialogs/`（ゲーム・エミュレータの登録編集
+  `mac_menu.dart`）/ `browser/`（メイン画面。`library_browser_view.dart` がソース一覧・
+  Cover Flow・ゲーム一覧の 3 部構成と検索 / 選択同期を持ち、`source_list.dart` /
+  `game_list.dart` が各部分）/ `shelf/`（Cover Flow 本体 `case_flow_view.dart` と
+  ケース描画）/ `detail/`（ゲーム詳細画面。フローの中央カードをクリックすると開き、
+  Hero でカバーが繋がる）/ `dialogs/`（ゲーム・エミュレータの登録編集
   ＝ `paramDefs`/params 編集含む、フォルダ一括取込、エラー表示）/ `settings/`（設定ダイアログ）。
   すべて `LibraryModel` を受け取って表示するだけで、状態は持たせない
-  （`ShelfView` のアニメーション用一時状態と `GameDetailView` のフォーカス等を除く）
+  （`LibraryBrowserView` の検索・ソース・高さ比、`CaseFlowView` のアニメーション、
+  `GameDetailView` のフォーカス等の一時状態を除く）
 - 永続化ファイルの場所（macOS の例。`path_provider` の `getApplicationSupportDirectory()` 基点）:
   `~/Library/Application Support/com.bubio.flipdisk/library.json`（+ `covers/` / `saves/`）

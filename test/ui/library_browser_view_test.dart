@@ -1,0 +1,231 @@
+import 'dart:io';
+
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flipdisk/library_model.dart';
+import 'package:flipdisk/models/game.dart';
+import 'package:flipdisk/models/library_data.dart';
+import 'package:flipdisk/services/app_paths.dart';
+import 'package:flipdisk/ui/browser/library_browser_view.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  late Directory tempDir;
+  late AppPaths paths;
+  late LibraryModel model;
+  late Game dragon;
+  late Game snatcher;
+  late Game ys;
+
+  setUp(() async {
+    tempDir = await Directory.systemTemp.createTemp('flipdisk_browser_test_');
+    paths = AppPaths(tempDir);
+    await paths.ensureDirectoriesExist();
+    model = await LibraryModel.loadFrom(paths);
+
+    final xm8 = await model.addEmulator(
+      name: 'XM8',
+      executable: '/bin/echo',
+      arguments: '{rom}',
+    );
+    final m88m = await model.addEmulator(
+      name: 'M88M',
+      executable: '/bin/echo',
+      arguments: '{rom}',
+    );
+
+    Future<Game> add(
+      String title,
+      String emulatorId, {
+      int? year,
+      String? publisher,
+      String? genre,
+    }) async {
+      final romPath = '${tempDir.path}/$title.d88';
+      await File(romPath).writeAsString('dummy');
+      return model.addGame(
+        title: title,
+        romPath: romPath,
+        emulatorId: emulatorId,
+        releaseYear: year,
+        publisher: publisher,
+        genre: genre,
+      );
+    }
+
+    dragon = await add(
+      'Dragon Slayer',
+      xm8.id,
+      year: 1986,
+      publisher: 'Falcom',
+      genre: 'RPG',
+    );
+    snatcher = await add(
+      'Snatcher',
+      m88m.id,
+      year: 1988,
+      publisher: 'Konami',
+      genre: 'ADV',
+    );
+    ys = await add('Ys', xm8.id, year: 1987, publisher: 'Falcom', genre: 'RPG');
+  });
+
+  tearDown(() async {
+    if (await tempDir.exists()) {
+      await tempDir.delete(recursive: true);
+    }
+  });
+
+  Future<void> pumpBrowser(
+    WidgetTester tester, {
+    Size size = const Size(1200, 800),
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(CupertinoApp(home: _BrowserHarness(model: model)));
+    await tester.pumpAndSettle();
+  }
+
+  Finder rowOf(Game game) => find.byKey(ValueKey('game-row-${game.id}'));
+
+  testWidgets('3 部構成でソース一覧・フロー・一覧を表示する', (tester) async {
+    await pumpBrowser(tester);
+
+    expect(find.text('すべてのゲーム'), findsOneWidget);
+    expect(find.text('XM8'), findsWidgets);
+    expect(find.text('タイトル'), findsOneWidget);
+    expect(find.text('発売年'), findsOneWidget);
+    expect(find.text('3 本中 1 本を選択'), findsOneWidget);
+  });
+
+  testWidgets('ソース一覧でエミュレータ別に絞り込める', (tester) async {
+    await pumpBrowser(tester);
+
+    await tester.tap(find.text('M88M').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Snatcher'), findsWidgets);
+    expect(find.text('Dragon Slayer'), findsNothing);
+    expect(find.textContaining('1 本中 1 本を選択'), findsOneWidget);
+    expect(find.textContaining('M88M  ·  '), findsOneWidget);
+
+    await tester.tap(find.text('すべてのゲーム'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dragon Slayer'), findsWidgets);
+    expect(find.text('3 本中 1 本を選択'), findsOneWidget);
+  });
+
+  testWidgets('一覧の行クリックで選択がフローと同期する', (tester) async {
+    await pumpBrowser(tester);
+
+    await tester.tap(rowOf(snatcher));
+    await tester.pumpAndSettle();
+
+    expect(model.selectedGameId, snatcher.id);
+    expect(find.text('3 本中 2 本を選択'), findsOneWidget);
+
+    await tester.tap(rowOf(ys));
+    await tester.pumpAndSettle();
+
+    expect(model.selectedGameId, ys.id);
+    expect(find.text('3 本中 3 本を選択'), findsOneWidget);
+  });
+
+  testWidgets('文字タイプで検索し Esc で解除する', (tester) async {
+    await pumpBrowser(tester);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dragon Slayer'), findsWidgets);
+    expect(find.text('Snatcher'), findsNothing);
+    expect(find.text('1 本中 1 本を選択'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Snatcher'), findsWidgets);
+    expect(find.text('3 本中 1 本を選択'), findsOneWidget);
+  });
+
+  testWidgets('Enter で選択ゲームを起動する', (tester) async {
+    await pumpBrowser(tester);
+    await tester.tap(rowOf(dragon));
+    await tester.pumpAndSettle();
+    expect(
+      model.games.singleWhere((g) => g.id == dragon.id).lastPlayedAt,
+      isNull,
+    );
+
+    // 起動は実ファイル・実プロセスを伴うため runAsync で実ゾーンに抜ける。
+    await tester.runAsync(() async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pump();
+
+    expect(
+      model.games.singleWhere((g) => g.id == dragon.id).lastPlayedAt,
+      isNotNull,
+    );
+  });
+
+  testWidgets('並び順トグルで最近遊んだ順とタイトル順を切り替えられる', (tester) async {
+    await pumpBrowser(tester);
+    expect(model.sortOrder, SortOrder.recentlyPlayed);
+
+    await tester.runAsync(() async {
+      await tester.tap(find.text('最近遊んだ順'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pumpAndSettle();
+
+    expect(model.sortOrder, SortOrder.title);
+    expect(find.text('タイトル順'), findsOneWidget);
+  });
+
+  testWidgets('最小ウィンドウサイズではソース一覧を畳み、レイアウトが崩れない', (tester) async {
+    await pumpBrowser(tester, size: const Size(720, 540));
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('すべてのゲーム'), findsNothing);
+    expect(find.text('3 本中 1 本を選択'), findsOneWidget);
+    expect(find.text('タイトル'), findsOneWidget);
+
+    await pumpBrowser(tester, size: const Size(900, 540));
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('すべてのゲーム'), findsOneWidget);
+  });
+}
+
+class _BrowserHarness extends StatefulWidget {
+  const _BrowserHarness({required this.model});
+
+  final LibraryModel model;
+
+  @override
+  State<_BrowserHarness> createState() => _BrowserHarnessState();
+}
+
+class _BrowserHarnessState extends State<_BrowserHarness> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.model,
+      builder: (context, _) => CupertinoPageScaffold(
+        child: LibraryBrowserView(
+          model: widget.model,
+          searchQuery: _query,
+          onSearchChanged: (value) => setState(() => _query = value),
+        ),
+      ),
+    );
+  }
+}

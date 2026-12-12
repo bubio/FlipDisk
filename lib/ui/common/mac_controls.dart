@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 
 import 'mac_menu.dart';
 
@@ -25,9 +26,17 @@ TextStyle macCaptionStyle(BuildContext context) => TextStyle(
 
 /// macOS 風のツールバー（ウィンドウ上部の帯）。
 class MacToolbar extends StatelessWidget {
-  const MacToolbar({super.key, required this.title, this.actions = const []});
+  const MacToolbar({
+    super.key,
+    required this.title,
+    this.center,
+    this.actions = const [],
+  });
 
   final String title;
+
+  /// タイトルと右側の操作の間に置くウィジェット（検索欄など）。
+  final Widget? center;
   final List<Widget> actions;
 
   @override
@@ -69,8 +78,130 @@ class MacToolbar extends StatelessWidget {
               ),
             ),
           ),
+          if (center != null) ...[center!, const SizedBox(width: 12)],
           for (final action in actions) ...[action, const SizedBox(width: 4)],
         ],
+      ),
+    );
+  }
+}
+
+/// ツールバーに置く macOS 風の検索欄。Esc で入力をクリアする。
+class MacSearchField extends StatefulWidget {
+  const MacSearchField({
+    super.key,
+    required this.controller,
+    required this.onChanged,
+    this.width = 220,
+    this.placeholder = '検索',
+  });
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final double width;
+  final String placeholder;
+
+  @override
+  State<MacSearchField> createState() => _MacSearchFieldState();
+}
+
+class _MacSearchFieldState extends State<MacSearchField> {
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_handleControllerChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant MacSearchField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_handleControllerChanged);
+      widget.controller.addListener(_handleControllerChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_handleControllerChanged);
+    super.dispose();
+  }
+
+  /// ブラウザ側の文字入力や Esc でテキストが外から変わったとき、
+  /// クリアボタンの表示を追従させる。
+  void _handleControllerChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _clear() {
+    widget.controller.clear();
+    widget.onChanged('');
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape &&
+        widget.controller.text.isNotEmpty) {
+      _clear();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final empty = widget.controller.text.isEmpty;
+    return Focus(
+      onKeyEvent: _handleKeyEvent,
+      child: SizedBox(
+        width: widget.width,
+        height: 24,
+        child: CupertinoTextField(
+          controller: widget.controller,
+          onChanged: (value) {
+            setState(() {});
+            widget.onChanged(value);
+          },
+          placeholder: widget.placeholder,
+          style: macBodyStyle(context).copyWith(fontSize: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+          prefix: const Padding(
+            padding: EdgeInsets.only(left: 6, right: 4),
+            child: Icon(
+              CupertinoIcons.search,
+              size: 12,
+              color: CupertinoColors.secondaryLabel,
+            ),
+          ),
+          suffix: empty
+              ? null
+              : GestureDetector(
+                  onTap: _clear,
+                  behavior: HitTestBehavior.opaque,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 5),
+                    child: Icon(
+                      CupertinoIcons.clear_circled_solid,
+                      size: 13,
+                      color: CupertinoColors.tertiaryLabel,
+                    ),
+                  ),
+                ),
+          decoration: BoxDecoration(
+            color: CupertinoDynamicColor.resolve(
+              CupertinoColors.secondarySystemBackground,
+              context,
+            ),
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(
+              color: CupertinoDynamicColor.resolve(
+                CupertinoColors.systemGrey3,
+                context,
+              ),
+              width: 0.5,
+            ),
+          ),
+        ),
       ),
     );
   }

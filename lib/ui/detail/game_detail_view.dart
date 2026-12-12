@@ -11,11 +11,8 @@ import '../dialogs/error_dialog.dart';
 import '../dialogs/game_dialog.dart';
 import '../shelf/game_case.dart';
 
-/// 棚のカードと詳細画面のカバーを Hero で繋ぐためのタグ。
-String gameCoverHeroTag(String gameId) => 'game-cover-$gameId';
-
-/// ゲーム詳細画面を、棚の上へフェードで重ねて表示する。カバー画像は Hero で
-/// 棚のカードから詳細画面のカバーへ連続的に拡大する（シームレスな遷移）。
+/// ゲーム詳細画面を、ブラウザの上へフェードで重ねて表示する。カバー画像は Hero で
+/// フローのカードから詳細画面のカバーへ連続的に拡大する（シームレスな遷移）。
 Future<void> showGameDetailView({
   required BuildContext context,
   required LibraryModel model,

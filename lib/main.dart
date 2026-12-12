@@ -5,11 +5,11 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 import 'library_model.dart';
+import 'ui/browser/library_browser_view.dart';
 import 'ui/common/mac_controls.dart';
 import 'ui/dialogs/bulk_import_dialog.dart';
 import 'ui/dialogs/game_dialog.dart';
 import 'ui/settings/settings_dialog.dart';
-import 'ui/shelf/shelf_view.dart';
 
 void main() {
   runApp(const FlipDiskApp());
@@ -74,6 +74,8 @@ class _LibraryViewState extends State<_LibraryView> {
   static const _imageExtensions = {'png', 'jpg', 'jpeg', 'webp'};
 
   late final AppLifecycleListener _lifecycleListener;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
 
   @override
   void initState() {
@@ -90,7 +92,20 @@ class _LibraryViewState extends State<_LibraryView> {
   @override
   void dispose() {
     _lifecycleListener.dispose();
+    _searchController.dispose();
     super.dispose();
+  }
+
+  /// ツールバーの検索欄と、ブラウザ側の文字タイプ入力を同じ状態へ集約する。
+  void _handleSearchChanged(String value) {
+    if (_searchController.text != value) {
+      _searchController.value = TextEditingValue(
+        text: value,
+        selection: TextSelection.collapsed(offset: value.length),
+      );
+    }
+    if (value == _searchQuery) return;
+    setState(() => _searchQuery = value);
   }
 
   Future<void> _handleDrop(DropDoneDetails details) async {
@@ -133,6 +148,10 @@ class _LibraryViewState extends State<_LibraryView> {
         children: [
           MacToolbar(
             title: 'FlipDisk',
+            center: MacSearchField(
+              controller: _searchController,
+              onChanged: _handleSearchChanged,
+            ),
             actions: [
               MacIconButton(
                 icon: CupertinoIcons.settings,
@@ -167,7 +186,11 @@ class _LibraryViewState extends State<_LibraryView> {
                       ),
                     );
                   }
-                  return ShelfView(model: model);
+                  return LibraryBrowserView(
+                    model: model,
+                    searchQuery: _searchQuery,
+                    onSearchChanged: _handleSearchChanged,
+                  );
                 },
               ),
             ),

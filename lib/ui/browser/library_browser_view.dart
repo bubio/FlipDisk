@@ -1,0 +1,423 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
+
+import '../../library_model.dart';
+import '../../models/game.dart';
+import '../../models/library_data.dart';
+import '../../services/search.dart';
+import '../common/mac_controls.dart';
+import '../common/mac_menu.dart';
+import '../detail/game_detail_view.dart';
+import '../dialogs/error_dialog.dart';
+import '../dialogs/game_dialog.dart';
+import '../shelf/case_flow_view.dart';
+import 'game_list.dart';
+import 'source_list.dart';
+
+/// メイン画面の 3 部構成（仕様書 §5.1）。
+///
+/// 左にソース一覧（すべて / エミュレータ別）、上に Cover Flow、下にゲーム一覧を
+/// 置く。フローと一覧は同じ選択を共有し、どちらの操作でも互いに追従する。
+class LibraryBrowserView extends StatefulWidget {
+  const LibraryBrowserView({
+    super.key,
+    required this.model,
+    required this.searchQuery,
+    required this.onSearchChanged,
+  });
+
+  final LibraryModel model;
+  final String searchQuery;
+  final ValueChanged<String> onSearchChanged;
+
+  @override
+  State<LibraryBrowserView> createState() => _LibraryBrowserViewState();
+}
+
+class _LibraryBrowserViewState extends State<LibraryBrowserView> {
+  final FocusNode _focusNode = FocusNode();
+
+  /// 下の一覧が占める高さの割合（初期 45%。仕様書 §5.1）。
+  double _listFraction = 0.45;
+
+  /// null は「すべてのゲーム」。
+  String? _sourceEmulatorId;
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  List<Game> get _games {
+    var games = widget.model.games;
+    final sourceId = _sourceEmulatorId;
+    if (sourceId != null) {
+      games = games.where((game) => game.emulatorId == sourceId).toList();
+    }
+    if (widget.searchQuery.isNotEmpty) {
+      games = games
+          .where((game) => matchesQuery(game.title, widget.searchQuery))
+          .toList();
+    }
+    return games;
+  }
+
+  /// 選択中のゲームが絞り込み結果に無い場合は先頭を選択扱いにする
+  /// （前回選択が戻ってきたときはそれを維持する。仕様書 §5.1）。
+  int _selectedIndex(List<Game> games) {
+    if (games.isEmpty) return -1;
+    final index = games.indexWhere(
+      (game) => game.id == widget.model.selectedGameId,
+    );
+    return index == -1 ? 0 : index;
+  }
+
+  Future<void> _selectIndex(int index) async {
+    final games = _games;
+    if (index < 0 || index >= games.length) return;
+    final game = games[index];
+    if (game.id == widget.model.selectedGameId) return;
+    await widget.model.setSelectedGameId(game.id);
+  }
+
+  Future<void> _launch(Game game) async {
+    final result = await widget.model.launchGame(game);
+    if (!result.isSuccess && mounted) {
+      await showLaunchErrorDialog(context, result);
+    }
+  }
+
+  Future<void> _launchSelected() async {
+    final games = _games;
+    final index = _selectedIndex(games);
+    if (index < 0) return;
+    await _launch(games[index]);
+  }
+
+  Future<void> _openDetail(Game game) {
+    return showGameDetailView(
+      context: context,
+      model: widget.model,
+      game: game,
+    );
+  }
+
+  Future<void> _showContextMenu(Game game, Offset globalPosition) async {
+    final selected = await showMacMenu<String>(
+      context: context,
+      position: globalPosition,
+      minWidth: 160,
+      items: const [
+        MacMenuItem(value: 'detail', label: '詳細'),
+        MacMenuItem(value: 'edit', label: '編集'),
+        MacMenuItem(value: 'delete', label: '削除', isDestructive: true),
+      ],
+    );
+    if (!mounted) return;
+    if (selected == 'detail') {
+      await _openDetail(game);
+    } else if (selected == 'edit') {
+      await showGameDialog(
+        context: context,
+        model: widget.model,
+        existingGame: game,
+      );
+    } else if (selected == 'delete') {
+      await confirmAndDeleteGame(context, widget.model, game);
+    }
+  }
+
+  void _appendToSearch(String character) {
+    widget.onSearchChanged(widget.searchQuery + character);
+  }
+
+  void _backspaceSearch() {
+    if (widget.searchQuery.isEmpty) return;
+    widget.onSearchChanged(
+      widget.searchQuery.substring(0, widget.searchQuery.length - 1),
+    );
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    switch (event.logicalKey) {
+      case LogicalKeyboardKey.arrowLeft:
+      case LogicalKeyboardKey.arrowUp:
+        _moveSelection(-1);
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.arrowRight:
+      case LogicalKeyboardKey.arrowDown:
+        _moveSelection(1);
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.home:
+        _selectIndex(0);
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.end:
+        _selectIndex(_games.length - 1);
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.enter:
+      case LogicalKeyboardKey.numpadEnter:
+        _launchSelected();
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.escape:
+        if (widget.searchQuery.isNotEmpty) {
+          widget.onSearchChanged('');
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      case LogicalKeyboardKey.backspace:
+        _backspaceSearch();
+        return KeyEventResult.handled;
+    }
+    final character = event.character;
+    if (character != null &&
+        character.isNotEmpty &&
+        !HardwareKeyboard.instance.isControlPressed &&
+        !HardwareKeyboard.instance.isMetaPressed) {
+      _appendToSearch(character);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _moveSelection(int delta) {
+    final games = _games;
+    if (games.isEmpty) return;
+    final index = _selectedIndex(games);
+    _selectIndex((index + delta).clamp(0, games.length - 1));
+  }
+
+  Future<void> _cycleSortOrder() async {
+    final next = widget.model.sortOrder == SortOrder.recentlyPlayed
+        ? SortOrder.title
+        : SortOrder.recentlyPlayed;
+    await widget.model.setSortOrder(next);
+  }
+
+  void _selectSource(String? emulatorId) {
+    if (_sourceEmulatorId == emulatorId) return;
+    setState(() => _sourceEmulatorId = emulatorId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      focusNode: _focusNode,
+      autofocus: true,
+      onKeyEvent: _handleKeyEvent,
+      child: Listener(
+        // 一覧やフローを操作したらキーボードの主導権をブラウザへ戻す
+        // （検索欄にフォーカスが残ったまま矢印キーを奪われないように）。
+        onPointerDown: (_) => _focusNode.requestFocus(),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final showSources = constraints.maxWidth >= 900;
+            final games = _games;
+            final selectedIndex = _selectedIndex(games);
+            final selectedGameId = selectedIndex == -1
+                ? null
+                : games[selectedIndex].id;
+            final emulatorNames = {
+              for (final emulator in widget.model.emulators)
+                emulator.id: emulator.name,
+            };
+
+            return Column(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      if (showSources) ...[
+                        SizedBox(
+                          width: 180,
+                          child: SourceListView(
+                            emulators: widget.model.emulators,
+                            games: widget.model.games,
+                            selectedEmulatorId: _sourceEmulatorId,
+                            onSelect: _selectSource,
+                          ),
+                        ),
+                        Container(
+                          width: 0.5,
+                          color: CupertinoDynamicColor.resolve(
+                            CupertinoColors.separator,
+                            context,
+                          ),
+                        ),
+                      ],
+                      Expanded(
+                        child: _buildMainPane(
+                          games,
+                          selectedIndex,
+                          selectedGameId,
+                          emulatorNames,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                _buildStatusBar(games, selectedIndex),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMainPane(
+    List<Game> games,
+    int selectedIndex,
+    String? selectedGameId,
+    Map<String, String> emulatorNames,
+  ) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const minFlowHeight = 160.0;
+        const minListHeight = 120.0;
+        const handleHeight = 8.0;
+        final available = constraints.maxHeight;
+        final maxListHeight = (available - minFlowHeight - handleHeight).clamp(
+          minListHeight,
+          available,
+        );
+        final listHeight = (available * _listFraction)
+            .clamp(minListHeight, maxListHeight)
+            .toDouble();
+        final flowHeight = available - listHeight - handleHeight;
+
+        return Column(
+          children: [
+            SizedBox(
+              height: flowHeight,
+              child: CaseFlowView(
+                model: widget.model,
+                games: games,
+                selectedIndex: selectedIndex,
+                onSelect: _selectIndex,
+                onLaunch: _launch,
+                onOpenDetail: _openDetail,
+                onContextMenu: _showContextMenu,
+              ),
+            ),
+            _SplitHandle(
+              height: handleHeight,
+              onDrag: (deltaY) {
+                if (available <= 0) return;
+                setState(() {
+                  _listFraction = ((listHeight - deltaY) / available).clamp(
+                    minListHeight / available,
+                    maxListHeight / available,
+                  );
+                });
+              },
+            ),
+            SizedBox(
+              height: listHeight,
+              child: GameListView(
+                games: games,
+                selectedGameId: selectedGameId,
+                emulatorNames: emulatorNames,
+                onSelect: (game) => _selectIndex(games.indexOf(game)),
+                onLaunch: _launch,
+                onContextMenu: _showContextMenu,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildStatusBar(List<Game> games, int selectedIndex) {
+    final isRecent = widget.model.sortOrder == SortOrder.recentlyPlayed;
+    final status = games.isEmpty
+        ? '0 本'
+        : '${games.length} 本中 ${selectedIndex + 1} 本を選択';
+    // 幅 900px 未満ではソース一覧を畳むため、選択中のソース名をここでも示す。
+    final sourceId = _sourceEmulatorId;
+    final sourceName = sourceId == null
+        ? null
+        : widget.model.emulatorById(sourceId)?.name;
+    final statusText = sourceName == null ? status : '$sourceName  ·  $status';
+    return Container(
+      height: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: CupertinoDynamicColor.resolve(
+          CupertinoColors.secondarySystemBackground,
+          context,
+        ),
+        border: Border(
+          top: BorderSide(
+            width: 0.5,
+            color: CupertinoDynamicColor.resolve(
+              CupertinoColors.separator,
+              context,
+            ),
+          ),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(child: Text(statusText, style: macCaptionStyle(context))),
+          MacButton(
+            label: isRecent ? '最近遊んだ順' : 'タイトル順',
+            icon: isRecent ? CupertinoIcons.clock : CupertinoIcons.textformat,
+            onPressed: _cycleSortOrder,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// フローと一覧の境界をドラッグして高さ比を変えるつまみ。
+class _SplitHandle extends StatefulWidget {
+  const _SplitHandle({required this.height, required this.onDrag});
+
+  final double height;
+  final ValueChanged<double> onDrag;
+
+  @override
+  State<_SplitHandle> createState() => _SplitHandleState();
+}
+
+class _SplitHandleState extends State<_SplitHandle> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = CupertinoDynamicColor.resolve(
+      _hovered ? CupertinoColors.activeBlue : CupertinoColors.systemGrey3,
+      context,
+    );
+    return MouseRegion(
+      cursor: SystemMouseCursors.resizeRow,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragUpdate: (details) => widget.onDrag(details.delta.dy),
+        child: Container(
+          height: widget.height,
+          color: CupertinoDynamicColor.resolve(
+            CupertinoColors.systemBackground,
+            context,
+          ),
+          child: Center(
+            child: Container(
+              width: 40,
+              height: 3,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(1.5),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

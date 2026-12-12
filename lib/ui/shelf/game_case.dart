@@ -6,6 +6,9 @@ import '../../library_model.dart';
 import '../../models/game.dart';
 import 'placeholder_case.dart';
 
+/// フローのカードと詳細画面のカバーを Hero で繋ぐためのタグ。
+String gameCoverHeroTag(String gameId) => 'game-cover-$gameId';
+
 /// カバー画像があればそれを、無ければ [PlaceholderCase] を表示するケース。
 class GameCase extends StatelessWidget {
   const GameCase({
