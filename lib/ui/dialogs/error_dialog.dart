@@ -25,3 +25,21 @@ Future<void> showLaunchErrorDialog(BuildContext context, LaunchResult result) {
     ),
   );
 }
+
+/// 「Finder で開く」のファイルマネージャ起動失敗を表示する。
+Future<void> showRevealErrorDialog(BuildContext context, String path) {
+  return showCupertinoDialog<void>(
+    context: context,
+    builder: (context) => CupertinoAlertDialog(
+      title: const Text('ファイルマネージャを開けませんでした'),
+      content: Text(path),
+      actions: [
+        CupertinoDialogAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('OK'),
+        ),
+      ],
+    ),
+  );
+}

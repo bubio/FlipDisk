@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../library_model.dart';
 import '../../models/game.dart';
 import '../../models/library_data.dart';
+import '../../services/reveal.dart';
 import '../../services/search.dart';
 import '../common/mac_controls.dart';
 import '../common/mac_menu.dart';
@@ -116,20 +117,32 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
     );
   }
 
+  /// ROM の置き場所を OS のファイルマネージャで開く
+  /// （macOS は Finder、Windows はエクスプローラ、Linux は親フォルダ）。
+  Future<void> _revealInFileManager(Game game) async {
+    final success = await revealInFileManager(game.romPath);
+    if (!success && mounted) {
+      await showRevealErrorDialog(context, game.romPath);
+    }
+  }
+
   Future<void> _showContextMenu(Game game, Offset globalPosition) async {
     final selected = await showMacMenu<String>(
       context: context,
       position: globalPosition,
       minWidth: 160,
-      items: const [
-        MacMenuItem(value: 'detail', label: '詳細'),
-        MacMenuItem(value: 'edit', label: '編集'),
-        MacMenuItem(value: 'delete', label: '削除', isDestructive: true),
+      items: [
+        const MacMenuItem(value: 'detail', label: '詳細'),
+        MacMenuItem(value: 'reveal', label: revealMenuLabel),
+        const MacMenuItem(value: 'edit', label: '編集'),
+        const MacMenuItem(value: 'delete', label: '削除', isDestructive: true),
       ],
     );
     if (!mounted) return;
     if (selected == 'detail') {
       await _openDetail(game);
+    } else if (selected == 'reveal') {
+      await _revealInFileManager(game);
     } else if (selected == 'edit') {
       await showGameDialog(
         context: context,

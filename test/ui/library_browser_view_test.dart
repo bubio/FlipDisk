@@ -5,8 +5,10 @@ import 'package:flipdisk/library_model.dart';
 import 'package:flipdisk/models/game.dart';
 import 'package:flipdisk/models/library_data.dart';
 import 'package:flipdisk/services/app_paths.dart';
+import 'package:flipdisk/services/reveal.dart';
 import 'package:flipdisk/ui/browser/library_browser_view.dart';
 import 'package:flipdisk/ui/browser/source_list.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -177,6 +179,23 @@ void main() {
 
     expect(model.selectedGameId, ys.id);
     expect(find.text('3 本中 3 本を選択'), findsOneWidget);
+  });
+
+  testWidgets('右クリックメニューにファイルマネージャで開く項目がある', (tester) async {
+    await pumpBrowser(tester);
+
+    await tester.tap(rowOf(snatcher), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('詳細'), findsOneWidget);
+    expect(find.text(revealMenuLabel), findsOneWidget);
+    expect(find.text('編集'), findsOneWidget);
+    expect(find.text('削除'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    expect(find.text(revealMenuLabel), findsNothing);
   });
 
   testWidgets('文字タイプで検索し Esc で解除する', (tester) async {
