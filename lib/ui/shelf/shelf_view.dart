@@ -11,6 +11,7 @@ import '../../models/library_data.dart';
 import '../../services/search.dart';
 import '../common/mac_controls.dart';
 import '../common/mac_menu.dart';
+import '../detail/game_detail_view.dart';
 import '../dialogs/error_dialog.dart';
 import '../dialogs/game_dialog.dart';
 import 'game_case.dart';
@@ -141,6 +142,15 @@ class _ShelfViewState extends State<ShelfView>
     final index = _selectedIndex;
     if (index < 0 || index >= games.length) return;
     await _launch(games[index]);
+  }
+
+  /// 中央のゲームを詳細画面で開く（クリック）。カバーは Hero で繋がる。
+  Future<void> _openDetail(Game game) {
+    return showGameDetailView(
+      context: context,
+      model: widget.model,
+      game: game,
+    );
   }
 
   void _clearSearch() {
@@ -410,18 +420,29 @@ class _ShelfViewState extends State<ShelfView>
         opacity: opacity,
         child: RepaintBoundary(
           child: GestureDetector(
-            onTap: () => _selectIndex(index),
+            // 中央のカードはクリックで詳細画面へ、左右のカードはクリックで
+            // 中央へ送る（ダブルクリックはどのカードでも即起動）。
+            onTap: () {
+              if (index == _selectedIndex) {
+                _openDetail(game);
+              } else {
+                _selectIndex(index);
+              }
+            },
             onDoubleTap: () async {
               await _selectIndex(index);
               await _launch(game);
             },
             onSecondaryTapDown: (details) =>
                 _showContextMenu(details.globalPosition, game),
-            child: GameCase(
-              model: widget.model,
-              game: game,
-              width: width,
-              height: height,
+            child: Hero(
+              tag: gameCoverHeroTag(game.id),
+              child: GameCase(
+                model: widget.model,
+                game: game,
+                width: width,
+                height: height,
+              ),
             ),
           ),
         ),
