@@ -291,7 +291,13 @@ class _CaseFlowViewState extends State<CaseFlowView>
   ) {
     final absOffset = offset.abs();
     final translateX = offset * spacing;
-    final angle = -0.55 * offset.clamp(-1.0, 1.0);
+    // 中央から離れるほどケースを横へ立てる（端では背表紙がよく見える）。
+    // 中央付近は従来どおり 0.55 rad/枚で連続的にめくれる。
+    final angleMagnitude = absOffset <= 1.0
+        ? 0.55 * absOffset
+        : (0.55 + 0.22 * (absOffset - 1.0)).clamp(0.0, 1.15);
+    // 中央より右のケースは右辺を持ち上げて外側の背表紙を見せる。
+    final angle = offset >= 0 ? angleMagnitude : -angleMagnitude;
     final scale = (1.0 - 0.1 * absOffset).clamp(0.5, 1.0);
     final opacity = (1.0 - 0.12 * absOffset).clamp(0.3, 1.0);
     final isCenter = index == widget.selectedIndex;
@@ -303,48 +309,46 @@ class _CaseFlowViewState extends State<CaseFlowView>
         ..translateByDouble(translateX, 0.0, 0.0, 1.0)
         ..scaleByDouble(scale, scale, scale, 1.0)
         ..rotateY(angle),
-      child: Opacity(
-        opacity: opacity,
-        child: RepaintBoundary(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              GestureDetector(
-                // 中央のカードはクリックで詳細画面へ、左右のカードはクリックで
-                // 中央へ送る（ダブルクリックはどのカードでも即起動）。
-                onTap: () {
-                  if (isCenter) {
-                    widget.onOpenDetail(game);
-                  } else {
-                    _selectIndex(index);
-                  }
-                },
-                onDoubleTap: () {
-                  _selectIndex(index);
-                  widget.onLaunch(game);
-                },
-                onSecondaryTapDown: (details) =>
-                    widget.onContextMenu(game, details.globalPosition),
-                child: Hero(
-                  tag: gameCoverHeroTag(game.id),
-                  child: GameCase(
-                    model: widget.model,
-                    game: game,
-                    width: width,
-                    height: height,
-                  ),
-                ),
-              ),
-              SizedBox(
-                height: reflectionHeight,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GestureDetector(
+            // 中央のカードはクリックで詳細画面へ、左右のカードはクリックで
+            // 中央へ送る（ダブルクリックはどのカードでも即起動）。
+            onTap: () {
+              if (isCenter) {
+                widget.onOpenDetail(game);
+              } else {
+                _selectIndex(index);
+              }
+            },
+            onDoubleTap: () {
+              _selectIndex(index);
+              widget.onLaunch(game);
+            },
+            onSecondaryTapDown: (details) =>
+                widget.onContextMenu(game, details.globalPosition),
+            child: Hero(
+              tag: gameCoverHeroTag(game.id),
+              child: GameCaseWithSpine(
+                model: widget.model,
+                game: game,
                 width: width,
-                child: isCenter
-                    ? _buildReflection(game, width, height, reflectionHeight)
-                    : null,
+                height: height,
+                opacity: opacity,
+                // 中央より右のケースは右側、左のケースは左側の背表紙を見せる。
+                spineOnLeft: offset < 0,
               ),
-            ],
+            ),
           ),
-        ),
+          SizedBox(
+            height: reflectionHeight,
+            width: width,
+            child: isCenter
+                ? _buildReflection(game, width, height, reflectionHeight)
+                : null,
+          ),
+        ],
       ),
     );
   }
