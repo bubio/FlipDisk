@@ -10,6 +10,10 @@ import 'placeholder_case.dart';
 /// フローのカードと詳細画面のカバーを Hero で繋ぐためのタグ。
 String gameCoverHeroTag(String gameId) => 'game-cover-$gameId';
 
+/// 背表紙は 90° ちょうどだと投影が幅ゼロになり、描画が落ちる環境がある。
+/// 見た目が厚みのまま保たれる程度に手前へ倒す角度（rad）。
+const _spineTilt = 0.08;
+
 /// ケースの厚み（背表紙の幅）。カバー幅に対する比率で決める。
 double caseSpineWidth(double width) => (width * 0.10).clamp(7.0, 24.0);
 
@@ -70,6 +74,7 @@ class GameCaseWithSpine extends StatelessWidget {
     required this.width,
     required this.height,
     required this.spineOnLeft,
+    this.showSpine = true,
     this.opacity = 1.0,
   });
 
@@ -80,6 +85,10 @@ class GameCaseWithSpine extends StatelessWidget {
 
   /// 背表紙を左側に出すか（右側に出すか）。フローの中央から見た向き。
   final bool spineOnLeft;
+
+  /// 背表紙を描くか。正面（角度 0）を向いたカードでは厚みが見えず、
+  /// 僅かな傾きで縦タイトルだけが破線状に現れてしまうため消す。
+  final bool showSpine;
 
   final double opacity;
 
@@ -102,33 +111,39 @@ class GameCaseWithSpine extends StatelessWidget {
           ),
           // 背表紙はカバーの外側の辺を折り目にして、奥行き方向へ 90° 倒す。
           // 傾けるとカバーより外側に面が現れ、タイトルが読めるようになる。
-          Positioned.fill(
-            child: IgnorePointer(
-              child: Transform(
-                alignment: Alignment.center,
-                transform: Matrix4.identity()
-                  ..translateByDouble(
-                    spineOnLeft ? -width / 2 : width / 2,
-                    0.0,
-                    thickness / 2,
-                    1.0,
-                  )
-                  ..rotateY(spineOnLeft ? math.pi / 2 : -math.pi / 2),
-                child: Center(
-                  child: SizedBox(
-                    width: thickness,
-                    height: height,
-                    child: _CaseSpineFace(
-                      title: game.title,
-                      thickness: thickness,
-                      hingeOnLeft: !spineOnLeft,
-                      opacity: opacity,
+          if (showSpine)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.identity()
+                    ..translateByDouble(
+                      spineOnLeft ? -width / 2 : width / 2,
+                      0.0,
+                      thickness / 2,
+                      1.0,
+                    )
+                    // ちょうど 90° だと背表紙の投影が幅ゼロになり、実行環境によって
+                    // 描画が丸ごと落ちる。数度だけ手前へ倒し、見た目は厚みのまま
+                    // 確実に描かせる。
+                    ..rotateY(
+                      (spineOnLeft ? 1 : -1) * (math.pi / 2 - _spineTilt),
+                    ),
+                  child: Center(
+                    child: SizedBox(
+                      width: thickness,
+                      height: height,
+                      child: _CaseSpineFace(
+                        title: game.title,
+                        thickness: thickness,
+                        hingeOnLeft: !spineOnLeft,
+                        opacity: opacity,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );

@@ -30,7 +30,7 @@ const _flingMaxVelocity = 60.0;
 const _flipSoundInterval = Duration(milliseconds: 90);
 
 /// Cover Flow 型のケース表示（仕様書 §5.1）。中央に選択中ゲームを正面向きで
-/// 大きく、左右に前後のパッケージを重ねて傾けて表示する。中央カバーの下には
+/// 大きく、左右に前後のパッケージを重ねて傾けて表示する。各カバーの下には
 /// 淡い反射を描く（iTunes 風）。検索・一覧・ファイル操作は呼び出し側が持つ。
 class CaseFlowView extends StatefulWidget {
   const CaseFlowView({
@@ -507,34 +507,48 @@ class _CaseFlowViewState extends State<CaseFlowView>
                 opacity: opacity,
                 // 中央より右のケースは右側、左のケースは左側の背表紙を見せる。
                 spineOnLeft: offset < 0,
+                // 正面を向いたケースは厚みが見えないため背表紙を描かない。
+                showSpine: absOffset > 0.02,
               ),
             ),
           ),
           SizedBox(
             height: reflectionHeight,
             width: width,
-            child: isCenter
-                ? _buildReflection(game, width, height, reflectionHeight)
-                : null,
+            child: _buildReflection(
+              game,
+              width,
+              height,
+              reflectionHeight,
+              opacity,
+            ),
           ),
         ],
       ),
     );
   }
 
-  /// カバーの下に映り込む淡い反射。中央のカバーのみ描く。
+  /// カバーの下に映り込む淡い反射。奥のカードほど淡くなる（カード本体の
+  /// 不透明度に合わせる）。
   Widget _buildReflection(
     Game game,
     double width,
     double height,
     double reflectionHeight,
+    double opacity,
   ) {
+    // 淡さ（従来の Opacity 0.5）はシェーダーのアルファへ畳み込み、
+    // 反射 1 枚あたりの合成レイヤーを ShaderMask の 1 枚だけにする。
+    final topAlpha = (0x8C * 0.5 * opacity).round().clamp(0, 0xFF);
     return ShaderMask(
       blendMode: BlendMode.dstIn,
-      shaderCallback: (rect) => const LinearGradient(
+      shaderCallback: (rect) => LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [Color(0x8CFFFFFF), Color(0x00FFFFFF)],
+        colors: [
+          Color.fromARGB(topAlpha, 0xFF, 0xFF, 0xFF),
+          const Color(0x00FFFFFF),
+        ],
       ).createShader(rect),
       child: SizedBox(
         width: width,
@@ -547,14 +561,11 @@ class _CaseFlowViewState extends State<CaseFlowView>
             child: Transform(
               alignment: Alignment.center,
               transform: Matrix4.identity()..scaleByDouble(1.0, -1.0, 1.0, 1.0),
-              child: Opacity(
-                opacity: 0.5,
-                child: GameCase(
-                  model: widget.model,
-                  game: game,
-                  width: width,
-                  height: height,
-                ),
+              child: GameCase(
+                model: widget.model,
+                game: game,
+                width: width,
+                height: height,
               ),
             ),
           ),
