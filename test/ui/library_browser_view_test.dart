@@ -8,6 +8,8 @@ import 'package:flipdisk/services/app_paths.dart';
 import 'package:flipdisk/services/reveal.dart';
 import 'package:flipdisk/ui/browser/library_browser_view.dart';
 import 'package:flipdisk/ui/browser/source_list.dart';
+import 'package:flipdisk/ui/shelf/case_flow_view.dart';
+import 'package:flipdisk/ui/shelf/game_case.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -179,6 +181,49 @@ void main() {
 
     expect(model.selectedGameId, ys.id);
     expect(find.text('3 本中 3 本を選択'), findsOneWidget);
+  });
+
+  testWidgets('フローのドラッグでケースが追従して選択が移動する', (tester) async {
+    await pumpBrowser(tester);
+    final spacing =
+        tester.getSize(find.byType(GameCaseWithSpine).first).width * 0.55;
+    final center = tester.getCenter(find.byType(CaseFlowView));
+
+    // 先頭で右へ引いても、先頭より前へは行かない。
+    await tester.dragFrom(center, Offset(spacing * 2, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('3 本中 1 本を選択'), findsOneWidget);
+
+    // 左へ 1.2 枚ぶん引くと 1 枚進み、最寄りのカードへ吸着する。
+    await tester.dragFrom(center, Offset(-spacing * 1.2, 0));
+    await tester.pumpAndSettle();
+    expect(model.selectedGameId, snatcher.id);
+
+    // 末尾を越えて引いても末尾で止まる。
+    await tester.dragFrom(center, Offset(-spacing * 3, 0));
+    await tester.pumpAndSettle();
+    expect(model.selectedGameId, ys.id);
+  });
+
+  testWidgets('フローを速くフリックすると惰性で進む', (tester) async {
+    await pumpBrowser(tester);
+    final spacing =
+        tester.getSize(find.byType(GameCaseWithSpine).first).width * 0.55;
+    expect(find.text('3 本中 1 本を選択'), findsOneWidget);
+
+    // ほぼ動かさずに速く離す。ドラッグ量（0.5 枚）だけなら 1 枚目で止まるので、
+    // 2 枚目以降へ進んでいれば惰性で流れたことになる。
+    await tester.fling(
+      find.byType(CaseFlowView),
+      Offset(-spacing * 0.5, 0),
+      3000,
+    );
+    await tester.pumpAndSettle();
+
+    final index = model.games.indexWhere(
+      (game) => game.id == model.selectedGameId,
+    );
+    expect(index, greaterThan(1));
   });
 
   testWidgets('右クリックメニューにファイルマネージャで開く項目がある', (tester) async {
