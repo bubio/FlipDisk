@@ -183,6 +183,22 @@ void main() {
     expect(find.text('3 本中 3 本を選択'), findsOneWidget);
   });
 
+  testWidgets('フロー中央にタイトルとエミュレータ名を 2 行で表示する', (tester) async {
+    await pumpBrowser(tester);
+    await tester.tap(rowOf(snatcher));
+    await tester.pumpAndSettle();
+
+    final flow = find.byType(CaseFlowView);
+    expect(
+      find.descendant(of: flow, matching: find.text('Snatcher')),
+      findsWidgets,
+    );
+    expect(
+      find.descendant(of: flow, matching: find.text('M88M')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('フローのドラッグでケースが追従して選択が移動する', (tester) async {
     await pumpBrowser(tester);
     final spacing =

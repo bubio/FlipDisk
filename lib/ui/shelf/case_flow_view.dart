@@ -331,12 +331,16 @@ class _CaseFlowViewState extends State<CaseFlowView>
       );
     }
 
+    final selectedGame = games[selectedIndex];
+    final selectedEmulatorName =
+        widget.model.emulatorById(selectedGame.emulatorId)?.name ?? '';
+
     return Listener(
       onPointerSignal: _handlePointerSignal,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // タイトル 1 行分を下に確保し、残りをカバーと反射に使う。
-          const titleArea = 30.0;
+          // タイトルとエミュレータ名の 2 行分を下に確保し、残りをカバーと反射に使う。
+          const titleArea = 48.0;
           final available = (constraints.maxHeight - titleArea - 8).clamp(
             90.0,
             400.0,
@@ -383,18 +387,38 @@ class _CaseFlowViewState extends State<CaseFlowView>
                 child: Center(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Text(
-                      games[selectedIndex].title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        color: CupertinoDynamicColor.resolve(
-                          CupertinoColors.label,
-                          context,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          selectedGame.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                            color: CupertinoDynamicColor.resolve(
+                              CupertinoColors.label,
+                              context,
+                            ),
+                          ),
                         ),
-                      ),
+                        if (selectedEmulatorName.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            selectedEmulatorName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: CupertinoDynamicColor.resolve(
+                                CupertinoColors.secondaryLabel,
+                                context,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ),
