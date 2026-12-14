@@ -7,6 +7,7 @@ import 'models/emulator.dart';
 import 'models/game.dart';
 import 'models/library_data.dart';
 import 'models/param_def.dart';
+import 'models/window_state.dart';
 import 'services/app_paths.dart';
 import 'services/launcher.dart' as launcher;
 import 'services/library_store.dart';
@@ -40,6 +41,9 @@ class LibraryModel extends ChangeNotifier {
   GameSortKey get sortKey => _data.sortKey;
   bool get sortAscending => _data.sortAscending;
   bool get soundEnabled => _data.soundEnabled;
+  WindowState? get windowState => _data.windowState;
+  double get sourcePaneWidth => _data.sourcePaneWidth;
+  double get listFraction => _data.listFraction;
 
   /// 現在の並び順で並べたゲーム一覧（仕様書 §4.4）。
   List<Game> get games {
@@ -77,6 +81,28 @@ class LibraryModel extends ChangeNotifier {
     if (_data.soundEnabled == enabled) return;
     _data.soundEnabled = enabled;
     await _persist();
+  }
+
+  /// ウィンドウ状態は移動・リサイズ中に連続して届くため、ここではメモリ上だけ
+  /// 更新する。保存は監視役（services/window_state.dart）が間引いて
+  /// `persistNow` を呼ぶ。
+  void updateWindowState(WindowState state) {
+    if (_data.windowState == state) return;
+    _data.windowState = state;
+  }
+
+  /// ソース一覧の幅。ドラッグ終了時に一度だけ呼ぶ（途中は UI 側の状態）。
+  Future<void> setSourcePaneWidth(double width) async {
+    if (_data.sourcePaneWidth == width) return;
+    _data.sourcePaneWidth = width;
+    await _store.save(_data);
+  }
+
+  /// Cover Flow とゲーム一覧の高さ比。ドラッグ終了時に一度だけ呼ぶ。
+  Future<void> setListFraction(double fraction) async {
+    if (_data.listFraction == fraction) return;
+    _data.listFraction = fraction;
+    await _store.save(_data);
   }
 
   Future<void> _persist() async {

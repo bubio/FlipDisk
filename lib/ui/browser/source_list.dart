@@ -122,7 +122,6 @@ class _SourceListViewState extends State<SourceListView> {
                         dimension: SourceDimension.emulator,
                         value: entry.id,
                         label: entry.label,
-                        icon: CupertinoIcons.game_controller,
                         count: entry.count,
                       ),
                   ],
@@ -186,24 +185,21 @@ class _SourceListViewState extends State<SourceListView> {
           dimension: dimension,
           value: entry.key,
           label: entry.key,
-          icon: dimension == SourceDimension.genre
-              ? CupertinoIcons.tag
-              : CupertinoIcons.briefcase,
           count: entry.value,
         ),
     ];
   }
 
+  /// グループ直下の値の行。グループで種類は分かるのでアイコンは付けない
+  /// （ラベルの位置はグループ行と揃える）。
   Widget _leaf({
     required SourceDimension dimension,
     required String value,
     required String label,
-    required IconData icon,
     required int count,
   }) {
     return _TreeRow(
       label: label,
-      icon: icon,
       depth: 1,
       count: count,
       selected: widget.selection == SourceSelection(dimension, value),

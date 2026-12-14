@@ -4,6 +4,7 @@ import 'package:flipdisk/models/emulator.dart';
 import 'package:flipdisk/models/game.dart';
 import 'package:flipdisk/models/library_data.dart';
 import 'package:flipdisk/models/param_def.dart';
+import 'package:flipdisk/models/window_state.dart';
 import 'package:flipdisk/services/app_paths.dart';
 import 'package:flipdisk/services/library_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -170,6 +171,72 @@ void main() {
       final json = data.toJson();
       final restored = LibraryData.fromJson(json);
       expect(restored.toJson(), equals(json));
+    });
+
+    test('WindowState: toJson -> fromJson が一致', () {
+      const state = WindowState(
+        x: 120.5,
+        y: 80,
+        width: 1280,
+        height: 720,
+        maximized: true,
+      );
+      expect(WindowState.fromJson(state.toJson()), equals(state));
+    });
+
+    test('WindowState: 壊れた値は null になる', () {
+      expect(WindowState.fromJson(null), isNull);
+      expect(WindowState.fromJson('not a map'), isNull);
+      expect(
+        WindowState.fromJson({'x': 0, 'y': 0, 'width': 0, 'height': 720}),
+        isNull,
+      );
+      expect(
+        WindowState.fromJson({
+          'x': double.nan,
+          'y': 0,
+          'width': 1280,
+          'height': 720,
+        }),
+        isNull,
+      );
+    });
+
+    test('LibraryData: ウィンドウ・スプリット状態を往復', () {
+      final data = LibraryData(
+        windowState: const WindowState(
+          x: 10,
+          y: 20,
+          width: 1000,
+          height: 700,
+          maximized: true,
+        ),
+        sourcePaneWidth: 320,
+        listFraction: 0.6,
+      );
+      final restored = LibraryData.fromJson(data.toJson());
+      expect(restored.windowState, equals(data.windowState));
+      expect(restored.sourcePaneWidth, 320);
+      expect(restored.listFraction, 0.6);
+    });
+
+    test('LibraryData: ウィンドウ・スプリット状態の無い旧形式は既定値になる', () {
+      final restored = LibraryData.fromJson({
+        'emulators': <dynamic>[],
+        'games': <dynamic>[],
+      });
+      expect(restored.windowState, isNull);
+      expect(restored.sourcePaneWidth, LibraryData.defaultSourcePaneWidth);
+      expect(restored.listFraction, LibraryData.defaultListFraction);
+    });
+
+    test('LibraryData: 範囲外のスプリット値は既定値に戻る', () {
+      final restored = LibraryData.fromJson({
+        'sourcePaneWidth': -5,
+        'listFraction': 1.5,
+      });
+      expect(restored.sourcePaneWidth, LibraryData.defaultSourcePaneWidth);
+      expect(restored.listFraction, LibraryData.defaultListFraction);
     });
   });
 

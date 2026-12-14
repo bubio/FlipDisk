@@ -5,58 +5,33 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 import 'library_model.dart';
+import 'services/window_state.dart';
 import 'ui/browser/library_browser_view.dart';
 import 'ui/common/mac_controls.dart';
 import 'ui/dialogs/bulk_import_dialog.dart';
 import 'ui/dialogs/game_dialog.dart';
 import 'ui/settings/settings_dialog.dart';
 
-void main() {
-  runApp(const FlipDiskApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // ウィンドウ枠を復元してから最初のフレームを描く（既定サイズで一瞬
+  // 表示されてから動くのを避ける）。
+  final model = await LibraryModel.load();
+  restoreWindowState(model);
+  runApp(FlipDiskApp(model: model));
 }
 
 class FlipDiskApp extends StatelessWidget {
-  const FlipDiskApp({super.key});
+  const FlipDiskApp({super.key, required this.model});
+
+  final LibraryModel model;
 
   @override
   Widget build(BuildContext context) {
-    return const CupertinoApp(
+    return CupertinoApp(
       title: 'FlipDisk',
       debugShowCheckedModeBanner: false,
-      home: HomePage(),
-    );
-  }
-}
-
-class HomePage extends StatefulWidget {
-  const HomePage({super.key});
-
-  @override
-  State<HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends State<HomePage> {
-  late final Future<LibraryModel> _modelFuture;
-
-  @override
-  void initState() {
-    super.initState();
-    _modelFuture = LibraryModel.load();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<LibraryModel>(
-      future: _modelFuture,
-      builder: (context, snapshot) {
-        final model = snapshot.data;
-        if (model == null) {
-          return const CupertinoPageScaffold(
-            child: Center(child: CupertinoActivityIndicator()),
-          );
-        }
-        return _LibraryView(model: model);
-      },
+      home: _LibraryView(model: model),
     );
   }
 }
@@ -74,13 +49,15 @@ class _LibraryViewState extends State<_LibraryView> {
   static const _imageExtensions = {'png', 'jpg', 'jpeg', 'webp'};
 
   late final AppLifecycleListener _lifecycleListener;
+  WindowStatePersistence? _windowPersistence;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
-    // 選択位置は終了時にまとめて保存する。
+    _windowPersistence = WindowStatePersistence.attach(widget.model);
+    // 選択位置とウィンドウ状態は終了時にまとめて保存する。
     _lifecycleListener = AppLifecycleListener(
       onExitRequested: () async {
         await widget.model.persistNow();
@@ -91,6 +68,7 @@ class _LibraryViewState extends State<_LibraryView> {
 
   @override
   void dispose() {
+    _windowPersistence?.dispose();
     _lifecycleListener.dispose();
     _searchController.dispose();
     super.dispose();

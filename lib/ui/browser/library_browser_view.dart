@@ -38,11 +38,25 @@ class LibraryBrowserView extends StatefulWidget {
 class _LibraryBrowserViewState extends State<LibraryBrowserView> {
   final FocusNode _focusNode = FocusNode();
 
+  /// 左ペイン（ソース一覧）の幅。境界のドラッグで変える（初期値＝最小値）。
+  /// 最大はメイン領域の半分まで。
+  static const double _sourceMinWidth = LibraryData.defaultSourcePaneWidth;
+
+  double _sourceWidth = _sourceMinWidth;
+
   /// 下の一覧が占める高さの割合（初期 45%。仕様書 §5.1）。
-  double _listFraction = 0.45;
+  double _listFraction = LibraryData.defaultListFraction;
 
   /// null は「すべてのゲーム」。
   SourceSelection _selection = const SourceSelection.all();
+
+  @override
+  void initState() {
+    super.initState();
+    // 前回終了時のスプリット状態を復元する。
+    _sourceWidth = widget.model.sourcePaneWidth;
+    _listFraction = widget.model.listFraction;
+  }
 
   @override
   void dispose() {
@@ -232,6 +246,10 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final showSources = constraints.maxWidth >= 900;
+            final maxSourceWidth = constraints.maxWidth / 2;
+            final sourceWidth = _sourceWidth
+                .clamp(_sourceMinWidth, maxSourceWidth)
+                .toDouble();
             final games = _games;
             final selectedIndex = _selectedIndex(games);
             final selectedGameId = selectedIndex == -1
@@ -249,7 +267,8 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
                     children: [
                       if (showSources) ...[
                         SizedBox(
-                          width: 180,
+                          key: const ValueKey('source-pane'),
+                          width: sourceWidth,
                           child: SourceListView(
                             emulators: widget.model.emulators,
                             games: widget.model.games,
@@ -257,12 +276,19 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
                             onSelect: _selectSource,
                           ),
                         ),
-                        Container(
-                          width: 0.5,
-                          color: CupertinoDynamicColor.resolve(
-                            CupertinoColors.separator,
-                            context,
-                          ),
+                        _SplitHandle(
+                          key: const ValueKey('source-width-handle'),
+                          thickness: 8,
+                          vertical: true,
+                          onDrag: (deltaX) {
+                            setState(() {
+                              _sourceWidth = (sourceWidth + deltaX)
+                                  .clamp(_sourceMinWidth, maxSourceWidth)
+                                  .toDouble();
+                            });
+                          },
+                          onDragEnd: () =>
+                              widget.model.setSourcePaneWidth(_sourceWidth),
                         ),
                       ],
                       Expanded(
@@ -321,7 +347,8 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
               ),
             ),
             _SplitHandle(
-              height: handleHeight,
+              key: const ValueKey('list-height-handle'),
+              thickness: handleHeight,
               onDrag: (deltaY) {
                 if (available <= 0) return;
                 setState(() {
@@ -331,6 +358,7 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
                   );
                 });
               },
+              onDragEnd: () => widget.model.setListFraction(_listFraction),
             ),
             SizedBox(
               height: listHeight,
@@ -420,12 +448,21 @@ String? _groupOf(String? value) {
   return trimmed == null || trimmed.isEmpty ? null : trimmed;
 }
 
-/// フローと一覧の境界をドラッグして高さ比を変えるつまみ。
+/// 2 ペインの境界をドラッグして幅・高さを変えるつまみ。
+/// [vertical] が true なら縦棒（左右ドラッグで幅）、false なら横棒（上下ドラッグで高さ）。
 class _SplitHandle extends StatefulWidget {
-  const _SplitHandle({required this.height, required this.onDrag});
+  const _SplitHandle({
+    super.key,
+    required this.thickness,
+    required this.onDrag,
+    this.onDragEnd,
+    this.vertical = false,
+  });
 
-  final double height;
+  final double thickness;
   final ValueChanged<double> onDrag;
+  final VoidCallback? onDragEnd;
+  final bool vertical;
 
   @override
   State<_SplitHandle> createState() => _SplitHandleState();
@@ -440,23 +477,34 @@ class _SplitHandleState extends State<_SplitHandle> {
       _hovered ? CupertinoColors.activeBlue : CupertinoColors.systemGrey3,
       context,
     );
+    final vertical = widget.vertical;
     return MouseRegion(
-      cursor: SystemMouseCursors.resizeRow,
+      cursor: vertical
+          ? SystemMouseCursors.resizeColumn
+          : SystemMouseCursors.resizeRow,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onVerticalDragUpdate: (details) => widget.onDrag(details.delta.dy),
+        onHorizontalDragUpdate: vertical
+            ? (details) => widget.onDrag(details.delta.dx)
+            : null,
+        onHorizontalDragEnd: vertical ? (_) => widget.onDragEnd?.call() : null,
+        onVerticalDragUpdate: vertical
+            ? null
+            : (details) => widget.onDrag(details.delta.dy),
+        onVerticalDragEnd: vertical ? null : (_) => widget.onDragEnd?.call(),
         child: Container(
-          height: widget.height,
+          width: vertical ? widget.thickness : null,
+          height: vertical ? double.infinity : widget.thickness,
           color: CupertinoDynamicColor.resolve(
             CupertinoColors.systemBackground,
             context,
           ),
           child: Center(
             child: Container(
-              width: 40,
-              height: 3,
+              width: vertical ? 3 : 40,
+              height: vertical ? 40 : 3,
               decoration: BoxDecoration(
                 color: color,
                 borderRadius: BorderRadius.circular(1.5),

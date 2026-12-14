@@ -27,7 +27,8 @@
 2. **データモデルにフィールドを追加しない。** 仕様書 §6 の定義がすべて
    （v3 での追加は `Emulator.paramDefs` と `Game.params` のみ）。
 3. **依存パッケージを勝手に追加しない。** v1 §1.2 の 5 パッケージ + Flutter 公式パッケージ
-   2 つ（`cupertino_ui` / `cupertino_icons`）がすべて。
+   2 つ（`cupertino_ui` / `cupertino_icons`）+ `window_manager`（v3.11 でウィンドウ状態の
+   保存・復元のためにユーザー承認のうえ追加）がすべて。
    `cupertino_ui` は Flutter 3.50 で `package:flutter/cupertino.dart` の代替となる公式分割パッケージ、
    `cupertino_icons` は同アイコンフォント。
    特に Shift_JIS デコードのために charset 系パッケージを追加してはならない（→ §3 注意点 11）。
@@ -44,7 +45,7 @@
 
 - Flutter **3.50.2**（fvm 固定）。**必ず `fvm flutter` / `fvm dart` を使う**。
 - 依存は path_provider / uuid / desktop_drop / file_selector / audioplayers /
-  `cupertino_ui` / `cupertino_icons` の 7 つのみ。
+  `cupertino_ui` / `cupertino_icons` / `window_manager` の 8 つ。
 - 状態管理は `ChangeNotifier`（`LibraryModel`）+ `ListenableBuilder` のみ。
 - `fvm flutter analyze` の警告ゼロを維持（各フェーズ完了条件に含む）。
 - 動作確認・デバッグは Bash より **Dart MCP ツール**（analyze / ホットリロード /

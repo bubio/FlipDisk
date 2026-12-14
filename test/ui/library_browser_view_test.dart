@@ -6,6 +6,7 @@ import 'package:flipdisk/models/game.dart';
 import 'package:flipdisk/models/library_data.dart';
 import 'package:flipdisk/services/app_paths.dart';
 import 'package:flipdisk/services/reveal.dart';
+import 'package:flipdisk/ui/browser/game_list.dart';
 import 'package:flipdisk/ui/browser/library_browser_view.dart';
 import 'package:flipdisk/ui/browser/source_list.dart';
 import 'package:flipdisk/ui/shelf/case_flow_view.dart';
@@ -165,6 +166,60 @@ void main() {
     expect(find.text('Snatcher'), findsWidgets);
     expect(find.text('Dragon Slayer'), findsNothing);
     expect(find.textContaining('発売元: Konami'), findsOneWidget);
+  });
+
+  testWidgets('ソース一覧の右境界ドラッグで幅を変えられる', (tester) async {
+    await pumpBrowser(tester);
+
+    double sourceWidth() =>
+        tester.getSize(find.byKey(const ValueKey('source-pane'))).width;
+    final handle = find.byKey(const ValueKey('source-width-handle'));
+
+    expect(sourceWidth(), 180);
+
+    // tester.drag は最初の 20px をタッチスロップとして消費する。
+    await tester.drag(handle, const Offset(100, 0));
+    await tester.pumpAndSettle();
+    expect(sourceWidth(), 260);
+    // ドラッグを離した時点で幅がモデル（＝library.json）へ渡る。
+    expect(model.sourcePaneWidth, 260);
+
+    // 最大はウィンドウ幅（1200px）の半分。
+    await tester.drag(handle, const Offset(5000, 0));
+    await tester.pumpAndSettle();
+    expect(sourceWidth(), 600);
+
+    // 最小は初期値と同じ 180px。
+    await tester.drag(handle, const Offset(-5000, 0));
+    await tester.pumpAndSettle();
+    expect(sourceWidth(), 180);
+    expect(model.sourcePaneWidth, 180);
+  });
+
+  testWidgets('保存済みのスプリット状態で開き、高さ比もドラッグで保存される', (tester) async {
+    await tester.runAsync(() async {
+      await model.setSourcePaneWidth(300);
+      await model.setListFraction(0.6);
+    });
+    await pumpBrowser(tester);
+
+    expect(
+      tester.getSize(find.byKey(const ValueKey('source-pane'))).width,
+      300,
+    );
+    final flowHeight = tester.getSize(find.byType(CaseFlowView)).height;
+    final listHeight = tester.getSize(find.byType(GameListView)).height;
+    // 境界のつまみ（8px）を含めた主ペインのうち 60% が一覧。
+    expect(listHeight / (flowHeight + 8 + listHeight), closeTo(0.6, 0.001));
+
+    await tester.drag(
+      find.byKey(const ValueKey('list-height-handle')),
+      const Offset(0, 100),
+    );
+    await tester.pumpAndSettle();
+
+    expect(model.listFraction, lessThan(0.6));
+    expect(model.listFraction, greaterThan(0));
   });
 
   testWidgets('一覧の行クリックで選択がフローと同期する', (tester) async {

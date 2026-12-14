@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flipdisk/library_model.dart';
 import 'package:flipdisk/models/emulator.dart';
+import 'package:flipdisk/models/window_state.dart';
 import 'package:flipdisk/services/app_paths.dart';
 import 'package:flipdisk/services/launcher.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -189,6 +190,25 @@ void main() {
     expect(result.added, 0);
     expect(result.skipped, 1);
     expect(await libraryFile.lastModified(), beforeModified);
+  });
+
+  test('ウィンドウ・スプリット状態が保存され、読み込みで復元される', () async {
+    const windowState = WindowState(
+      x: 40,
+      y: 60,
+      width: 1100,
+      height: 760,
+      maximized: true,
+    );
+    model.updateWindowState(windowState);
+    await model.setSourcePaneWidth(320);
+    await model.setListFraction(0.6);
+    await model.persistNow();
+
+    final reloaded = await LibraryModel.loadFrom(paths);
+    expect(reloaded.windowState, equals(windowState));
+    expect(reloaded.sourcePaneWidth, 320);
+    expect(reloaded.listFraction, 0.6);
   });
 
   test('launchGame は ROM が存在しない場合 romNotFound を返す', () async {

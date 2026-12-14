@@ -80,23 +80,25 @@ fvm flutter build macos           # リリースビルド
 - **Flutter 3.50.2（fvm 固定）/ Dart 3.14**。対象: macOS (Intel/Apple silicon), Windows (x64/arm64), Linux (x64/arm64)
 - UI は **Cupertino ベース**（`cupertino_ui`）。macOS 風の見た目を全 OS 共通で使う（Platform 分岐しない）。
   macOS のみ、タイトルバーを透過して Flutter 側のツールバーと一体化する（`MainFlutterWindow.swift`）
-- 依存パッケージは開発計画書 §1.2 の 5 つ + Flutter 公式パッケージ 2 つのみ（path_provider / uuid / desktop_drop / file_selector / audioplayers / cupertino_ui / cupertino_icons）。`cupertino_ui` は Flutter 3.50 で `package:flutter/cupertino.dart` の代替となる公式分割パッケージ、`cupertino_icons` は同アイコンフォント。**これ以上は勝手に追加しない**
+- 依存パッケージは開発計画書 §1.2 の 5 つ + Flutter 公式パッケージ 2 つ + `window_manager` のみ（path_provider / uuid / desktop_drop / file_selector / audioplayers / cupertino_ui / cupertino_icons / window_manager）。`cupertino_ui` は Flutter 3.50 で `package:flutter/cupertino.dart` の代替となる公式分割パッケージ、`cupertino_icons` は同アイコンフォント、`window_manager` はウィンドウの位置・大きさ・最大化状態の保存・復元（v3.11、ユーザー承認済み）に使う。**これ以上は勝手に追加しない**
 - 状態管理は `ChangeNotifier` + `ListenableBuilder` のみ。状態管理パッケージは使わない
 - ディレクトリ構成・フェーズ順序は開発計画書 §1.4 / §2 に固定されている
 
 ## アーキテクチャ概要
 
-- `lib/models/`: `Emulator` / `Game` / `LibraryData` / `ParamDef`。フィールドと `toJson`/`fromJson`
-  のみを持つデータクラス。ロジックは持たない
+- `lib/models/`: `Emulator` / `Game` / `LibraryData` / `ParamDef` / `WindowState`。フィールドと
+  `toJson`/`fromJson` のみを持つデータクラス。ロジックは持たない
 - `lib/services/`: I/O とロジック層。`app_paths.dart`（保存先パス解決）/
   `library_store.dart`（JSON の原子的読み書き）/ `placeholder.dart`（起動引数のプレース
   ホルダー展開 + `paramDefs`/`params` の展開・検証）/ `launcher.dart`（プロセス起動）/
   `search.dart`（検索の正規化・ソート比較）/ `d88.dart`（D88 ヘッダ解析でバンク数・バンク名を
   取得。ヘッダのみ読みファイル全体は読まない）/ `bulk_import.dart`（フォルダ一括取込の
-  ファイル列挙・タイトル決定）
+  ファイル列挙・タイトル決定）/ `window_state.dart`（起動時のウィンドウ復元と、
+  移動・リサイズ・最大化の監視・間引き保存）
 - `lib/library_model.dart`: 唯一の `ChangeNotifier`。UI から呼ばれる全ての操作
-  （追加・更新・削除・起動・並び替え・一括追加 `addGames` 等）はここを経由し、変更のたびに
-  `library_store` へ即時保存する（`addGames` は一括分をまとめて 1 回だけ保存する）
+  （追加・更新・削除・起動・並び替え・一括追加 `addGames`、スプリット状態の保存等）は
+  ここを経由し、変更のたびに `library_store` へ即時保存する（`addGames` は一括分をまとめて
+  1 回だけ保存する。ウィンドウ状態だけはイベントが連続するためメモリ更新＋間引き保存）
 - `lib/ui/`: `common/`（macOS 風の共通部品 `mac_controls.dart` / `mac_dialog.dart` /
   `mac_menu.dart`）/ `browser/`（メイン画面。`library_browser_view.dart` がソース一覧・
   Cover Flow・ゲーム一覧の 3 部構成と検索 / 選択同期を持ち、`source_list.dart` /
@@ -105,7 +107,8 @@ fvm flutter build macos           # リリースビルド
   Hero でカバーが繋がる）/ `dialogs/`（ゲーム・エミュレータの登録編集
   ＝ `paramDefs`/params 編集含む、フォルダ一括取込、エラー表示）/ `settings/`（設定ダイアログ）。
   すべて `LibraryModel` を受け取って表示するだけで、状態は持たせない
-  （`LibraryBrowserView` の検索・ソース・高さ比、`CaseFlowView` のアニメーション、
-  `GameDetailView` のフォーカス等の一時状態を除く）
+  （`LibraryBrowserView` の検索・ソース選択、`CaseFlowView` のアニメーション、
+  `GameDetailView` のフォーカス等の一時状態を除く。スプリットの幅・高さ比は
+  `LibraryModel` 経由で `library.json` に保存する）
 - 永続化ファイルの場所（macOS の例。`path_provider` の `getApplicationSupportDirectory()` 基点）:
   `~/Library/Application Support/com.bubio.flipdisk/library.json`（+ `covers/` / `saves/`）

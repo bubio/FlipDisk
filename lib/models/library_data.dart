@@ -1,5 +1,6 @@
 import 'emulator.dart';
 import 'game.dart';
+import 'window_state.dart';
 
 /// ゲーム一覧・Cover Flow の並び順キー（仕様書 §4.4）。
 enum GameSortKey { title, releaseYear, publisher, genre, emulator, lastPlayed }
@@ -7,8 +8,9 @@ enum GameSortKey { title, releaseYear, publisher, genre, emulator, lastPlayed }
 /// ヘッダを初めてクリックしたときの向き。日時だけは新しい順が自然なので降順。
 bool defaultSortAscending(GameSortKey key) => key != GameSortKey.lastPlayed;
 
-/// `library.json` の内容全体。棚の選択状態・並び順・効果音設定も含む
-/// （前回選択の復元と設定画面の実装に必要な最小限。仕様書 §4.4 / §9）。
+/// `library.json` の内容全体。棚の選択状態・並び順・効果音設定・ウィンドウと
+/// スプリットの状態も含む（前回選択の復元と設定画面の実装に必要な最小限。
+/// 仕様書 §4.4 / §9）。
 class LibraryData {
   LibraryData({
     List<Emulator>? emulators,
@@ -17,8 +19,17 @@ class LibraryData {
     this.sortKey = GameSortKey.lastPlayed,
     this.sortAscending = false,
     this.soundEnabled = true,
+    this.windowState,
+    this.sourcePaneWidth = defaultSourcePaneWidth,
+    this.listFraction = defaultListFraction,
   }) : emulators = emulators ?? [],
        games = games ?? [];
+
+  /// ソース一覧の幅の初期値。最小幅も同じ値（仕様書 §5.1）。
+  static const double defaultSourcePaneWidth = 180;
+
+  /// ゲーム一覧が占める高さの割合の初期値（仕様書 §5.1）。
+  static const double defaultListFraction = 0.45;
 
   List<Emulator> emulators;
   List<Game> games;
@@ -26,6 +37,9 @@ class LibraryData {
   GameSortKey sortKey;
   bool sortAscending;
   bool soundEnabled;
+  WindowState? windowState;
+  double sourcePaneWidth;
+  double listFraction;
 
   factory LibraryData.fromJson(Map<String, dynamic> json) {
     final sort = _readSort(json);
@@ -40,6 +54,12 @@ class LibraryData {
       sortKey: sort.key,
       sortAscending: sort.ascending,
       soundEnabled: json['soundEnabled'] as bool? ?? true,
+      windowState: WindowState.fromJson(json['window']),
+      sourcePaneWidth: _readPositive(
+        json['sourcePaneWidth'],
+        defaultSourcePaneWidth,
+      ),
+      listFraction: _readFraction(json['listFraction'], defaultListFraction),
     );
   }
 
@@ -51,8 +71,25 @@ class LibraryData {
       'sortKey': sortKey.name,
       'sortAscending': sortAscending,
       'soundEnabled': soundEnabled,
+      'window': windowState?.toJson(),
+      'sourcePaneWidth': sourcePaneWidth,
+      'listFraction': listFraction,
     };
   }
+}
+
+/// 0 より大きい有限値だけを受け付け、それ以外は [fallback] にする。
+double _readPositive(Object? value, double fallback) {
+  if (value is! num) return fallback;
+  final result = value.toDouble();
+  return result.isFinite && result > 0 ? result : fallback;
+}
+
+/// 0〜1 の範囲の有限値だけを受け付け、それ以外は [fallback] にする。
+double _readFraction(Object? value, double fallback) {
+  if (value is! num) return fallback;
+  final result = value.toDouble();
+  return result.isFinite && result > 0 && result < 1 ? result : fallback;
 }
 
 /// 並び順を読む。v3.3 までの `sortOrder`（recentlyPlayed / title）も受け付ける。
