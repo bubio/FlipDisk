@@ -6,7 +6,9 @@ import 'package:flipdisk/models/emulator.dart';
 import 'package:flipdisk/models/app_theme.dart';
 import 'package:flipdisk/models/window_state.dart';
 import 'package:flipdisk/services/app_paths.dart';
+import 'package:flipdisk/services/default_emulator.dart';
 import 'package:flipdisk/services/launcher.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -246,5 +248,35 @@ void main() {
     expect(result.isSuccess, isFalse);
     expect(result.reason, LaunchFailureReason.romNotFound);
     expect(model.games.single.lastPlayedAt, isNull);
+  });
+
+  test('初回起動時だけ既定のエミュレータが登録される', () async {
+    final seeded = await LibraryModel.loadFrom(
+      paths,
+      seedEmulator: () =>
+          buildDefaultEmulator(TargetPlatform.macOS, id: 'seed'),
+    );
+    expect(seeded.emulators, hasLength(1));
+    expect(seeded.emulators.single.id, 'seed');
+
+    await seeded.deleteEmulator('seed');
+    final reloaded = await LibraryModel.loadFrom(
+      paths,
+      seedEmulator: () =>
+          buildDefaultEmulator(TargetPlatform.macOS, id: 'seed'),
+    );
+    expect(reloaded.emulators, isEmpty);
+  });
+
+  test('library.json が破損しているときも既定のエミュレータを登録する', () async {
+    await File(paths.libraryFile.path).writeAsString('{broken');
+
+    final seeded = await LibraryModel.loadFrom(
+      paths,
+      seedEmulator: () =>
+          buildDefaultEmulator(TargetPlatform.linux, id: 'seed'),
+    );
+
+    expect(seeded.emulators.single.name, 'XM8M');
   });
 }

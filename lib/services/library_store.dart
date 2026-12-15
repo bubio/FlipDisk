@@ -7,10 +7,17 @@ import 'app_paths.dart';
 /// `LibraryStore.load` の結果。破損データを `.bak` へ退避したかどうかを
 /// 呼び出し元（UI 側の通知）へ伝える（仕様書 §4.6）。
 class LibraryLoadResult {
-  LibraryLoadResult({required this.data, required this.wasCorrupted});
+  LibraryLoadResult({
+    required this.data,
+    required this.wasCorrupted,
+    this.isFirstRun = false,
+  });
 
   final LibraryData data;
   final bool wasCorrupted;
+
+  /// `library.json` が存在せず、初期データで始まったかどうか。
+  final bool isFirstRun;
 }
 
 /// `library.json` の読込・原子的書込を担うストア（仕様書 §6.3）。
@@ -27,7 +34,11 @@ class LibraryStore {
   Future<LibraryLoadResult> load() async {
     final file = paths.libraryFile;
     if (!await file.exists()) {
-      return LibraryLoadResult(data: LibraryData(), wasCorrupted: false);
+      return LibraryLoadResult(
+        data: LibraryData(),
+        wasCorrupted: false,
+        isFirstRun: true,
+      );
     }
 
     try {

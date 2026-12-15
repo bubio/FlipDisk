@@ -11,6 +11,7 @@ import 'models/library_data.dart';
 import 'models/param_def.dart';
 import 'models/window_state.dart';
 import 'services/app_paths.dart';
+import 'services/default_emulator.dart';
 import 'services/launcher.dart' as launcher;
 import 'services/library_store.dart';
 import 'services/search.dart';
@@ -27,14 +28,32 @@ class LibraryModel extends ChangeNotifier {
   final LibraryData _data;
 
   static Future<LibraryModel> load() async {
-    return loadFrom(await AppPaths.resolve());
+    return loadFrom(
+      await AppPaths.resolve(),
+      seedEmulator: () => buildDefaultEmulator(defaultTargetPlatform),
+    );
   }
 
   /// [paths] を指定して読み込む。テストから任意のディレクトリを指すために使う。
-  static Future<LibraryModel> loadFrom(AppPaths paths) async {
+  ///
+  /// [seedEmulator] を渡すと、`library.json` が無い初回起動時と破損時だけ
+  /// そのエミュレータを登録して保存する（仕様書 §8.3）。一度保存された後に
+  /// ユーザーが削除しても復活しない。
+  static Future<LibraryModel> loadFrom(
+    AppPaths paths, {
+    Emulator? Function()? seedEmulator,
+  }) async {
     final store = LibraryStore(paths);
     final result = await store.load();
-    return LibraryModel._(paths, store, result.data);
+    final data = result.data;
+    if (seedEmulator != null && (result.isFirstRun || result.wasCorrupted)) {
+      final emulator = seedEmulator();
+      if (emulator != null) {
+        data.emulators.insert(0, emulator);
+        await store.save(data);
+      }
+    }
+    return LibraryModel._(paths, store, data);
   }
 
   AppPaths get paths => _paths;

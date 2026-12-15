@@ -296,5 +296,15 @@ void main() {
       expect(await backup.exists(), isTrue);
       expect(await backup.readAsString(), equals('{ this is not valid json'));
     });
+
+    test('library.json が無いときだけ isFirstRun が true になる', () async {
+      final first = await store.load();
+      expect(first.isFirstRun, isTrue);
+
+      await store.save(LibraryData());
+
+      final second = await store.load();
+      expect(second.isFirstRun, isFalse);
+    });
   });
 }
