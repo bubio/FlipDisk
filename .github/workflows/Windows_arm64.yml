@@ -1,0 +1,65 @@
+name: Windows arm64
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+
+jobs:
+  build:
+    runs-on: windows-11-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Flutter
+        run: |
+          git clone https://github.com/flutter/flutter.git -b ${{ env.FLUTTER_VERSION }} --depth 1 C:\flutter
+          echo "C:\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Verify Flutter
+        run: |
+          flutter --version
+          flutter precache --windows
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Windows
+        run: flutter build windows --release
+
+      - name: Find build output
+        id: build_output
+        run: |
+          $archDir = (Get-ChildItem -Path "build\windows" -Directory).Name
+          echo "arch_dir=$archDir" >> $env:GITHUB_OUTPUT
+
+      - name: Create ZIP
+        run: |
+          Compress-Archive -Path "build\windows\${{ steps.build_output.outputs.arch_dir }}\runner\Release\*" -DestinationPath "FlipDisk-Windows-arm64.zip"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: FlipDisk-Windows-arm64.zip
+          path: FlipDisk-Windows-arm64.zip
+
+      - name: Update Release
+        if: github.event_name == 'release'
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file: FlipDisk-Windows-arm64.zip
+          tag: ${{ github.event.release.tag_name }}
+          overwrite: true
