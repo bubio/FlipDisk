@@ -15,14 +15,14 @@
 ## セットアップ
 
 ```bash
-git clone --recurse-submodules https://github.com/bubio/FlipDisk.git
+git clone https://github.com/bubio/FlipDisk.git
 cd FlipDisk
 fvm install           # .fvmrc の Flutter を取得
 fvm flutter pub get   # 依存パッケージ
 ```
 
-`docs/dev` は仕様書・開発計画書をまとめたサブモジュール。内部ドキュメントが不要なら
-`--recurse-submodules` は省略できる（後から `git submodule update --init` でも取得できる）。
+`docs/dev` は仕様書・開発計画書をまとめた非公開のサブモジュール。ビルドには不要で、
+クローンした状態のまま触れる必要はない。
 
 ## 実行
 
@@ -69,5 +69,5 @@ fvm flutter build linux
 - **エミュレータ固有のコードを書かない**。エミュレータは「実行ファイル + 起動引数 +
   起動パラメータ定義」の登録だけで対応する
 - 依存パッケージは意図的に最小限に保つ。追加が必要な場合は事前に相談する
-- 仕様は `docs/dev/FlipDisk_Specification_v3.md` を正とし、実装は
-  `docs/dev/FlipDisk_Development_Plan_v2.md` の手順に従う
+- 仕様は非公開の `docs/dev/FlipDisk_Specification_v3.md` を正とする（メンテナ向け。
+  公開リポジトリには含まれない）
