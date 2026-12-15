@@ -15,6 +15,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
    （Phase 0〜7 の記録は `FlipDisk_Development_Plan_v1.md`）
 3. `docs/dev/FlipDisk_Development_Concept_v1.md` — 背景・思想
 
+`docs/dev` は `git@github.com:bubio/dev-docs.git` の `flipdisk` ブランチを
+サブモジュールとして取り込んでいる。仕様書・計画書を編集したら `docs/dev` 内で
+コミット・プッシュし、親リポジトリでサブモジュールの参照を更新してコミットする。
+
 ## 開発コマンド（fvm 必須）
 
 この環境の Flutter は **fvm 管理**であり、プロジェクトには **3.50.2** が固定されている（`.fvmrc`）。
