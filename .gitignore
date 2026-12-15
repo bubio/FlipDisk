@@ -5,6 +5,7 @@
 # Claude Code 個人設定
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
+.claude/
 
 # Agent skills（ローカルインストール分。追跡しない）
 .agents/
