@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../models/emulator.dart';
 import '../../models/game.dart';
 import '../../services/search.dart';
@@ -9,7 +10,7 @@ import '../common/mac_controls.dart';
 enum SourceDimension { all, emulator, genre, publisher }
 
 /// ツリーで選択中のノード。`all` 以外は [value] に絞り込み値を保持する
-/// （エミュレーターは id、ジャンル / 発売元は表示文字列）。
+/// （エミュレータは id、ジャンル / 発売元は表示文字列）。
 class SourceSelection {
   const SourceSelection.all() : dimension = SourceDimension.all, value = null;
 
@@ -29,7 +30,7 @@ class SourceSelection {
 }
 
 /// iTunes の「ソース」に相当する左側のツリービュー（仕様書 §5.1）。
-/// 「すべてのゲーム」の下に、エミュレーター / ジャンル / 発売元の
+/// 「すべてのゲーム」の下に、エミュレータ / ジャンル / 発売元の
 /// グループとその値を並べる。
 class SourceListView extends StatefulWidget {
   const SourceListView({
@@ -50,11 +51,12 @@ class SourceListView extends StatefulWidget {
 }
 
 class _SourceListViewState extends State<SourceListView> {
-  /// 既定ではエミュレーターだけを開いておく（従来の見た目を保つ）。
+  /// 既定ではエミュレータだけを開いておく（従来の見た目を保つ）。
   final Set<SourceDimension> _expanded = {SourceDimension.emulator};
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
     final emulatorCounts = <String, int>{};
     final genreCounts = <String, int>{};
     final publisherCounts = <String, int>{};
@@ -96,16 +98,16 @@ class _SourceListViewState extends State<SourceListView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(12, 10, 12, 4),
-            child: MacSectionLabel('ライブラリ'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+            child: MacSectionLabel(strings.librarySection),
           ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
               children: [
                 _TreeRow(
-                  label: 'すべてのゲーム',
+                  label: strings.allGames,
                   icon: CupertinoIcons.square_grid_2x2,
                   count: widget.games.length,
                   selected: widget.selection.dimension == SourceDimension.all,
@@ -113,7 +115,7 @@ class _SourceListViewState extends State<SourceListView> {
                 ),
                 _group(
                   dimension: SourceDimension.emulator,
-                  label: 'エミュレーター',
+                  label: strings.emulators,
                   icon: CupertinoIcons.game_controller,
                   count: emulatorEntries.fold(0, (sum, e) => sum + e.count),
                   children: [
@@ -128,17 +130,25 @@ class _SourceListViewState extends State<SourceListView> {
                 ),
                 _group(
                   dimension: SourceDimension.genre,
-                  label: 'ジャンル',
+                  label: strings.genres,
                   icon: CupertinoIcons.tag,
                   count: genreCounts.values.fold(0, (sum, n) => sum + n),
-                  children: _leaves(SourceDimension.genre, genreCounts),
+                  children: _leaves(
+                    SourceDimension.genre,
+                    genreCounts,
+                    strings.none,
+                  ),
                 ),
                 _group(
                   dimension: SourceDimension.publisher,
-                  label: '発売元',
+                  label: strings.publishers,
                   icon: CupertinoIcons.briefcase,
                   count: publisherCounts.values.fold(0, (sum, n) => sum + n),
-                  children: _leaves(SourceDimension.publisher, publisherCounts),
+                  children: _leaves(
+                    SourceDimension.publisher,
+                    publisherCounts,
+                    strings.none,
+                  ),
                 ),
               ],
             ),
@@ -173,11 +183,15 @@ class _SourceListViewState extends State<SourceListView> {
     );
   }
 
-  List<Widget> _leaves(SourceDimension dimension, Map<String, int> counts) {
+  List<Widget> _leaves(
+    SourceDimension dimension,
+    Map<String, int> counts,
+    String noneLabel,
+  ) {
     final entries = counts.entries.toList()
       ..sort((a, b) => normalize(a.key).compareTo(normalize(b.key)));
     if (entries.isEmpty) {
-      return [_TreeRow(label: '（なし）', depth: 1, muted: true)];
+      return [_TreeRow(label: noneLabel, depth: 1, muted: true)];
     }
     return [
       for (final entry in entries)

@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../i18n/app_strings.dart';
+
 /// プロセス起動。テストでは実プロセスを起動しないよう差し替えるために注入できる。
 typedef ProcessStarter = Future<void> Function(
   String executable,
@@ -14,12 +16,10 @@ class RevealCommand {
   final List<String> arguments;
 }
 
-/// メニュー項目の表示名（OS ごとのファイルマネージャ名）。
-String get revealMenuLabel {
-  if (Platform.isMacOS) return 'Finderで開く';
-  if (Platform.isWindows) return 'エクスプローラーで開く';
-  return 'ファイルマネージャで開く';
-}
+/// メニュー項目の表示名（OS ごとのファイルマネージャ名）。日本語 UI の文言。
+/// UI からは `AppStrings.revealInFileManager` を使う（表示言語に追従する）。
+String get revealMenuLabel =>
+    const AppStrings(AppLanguage.ja).revealInFileManager;
 
 /// [path] をファイルマネージャで表示するコマンドを組み立てる。
 ///

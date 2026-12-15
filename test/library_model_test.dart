@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flipdisk/i18n/app_strings.dart';
 import 'package:flipdisk/library_model.dart';
 import 'package:flipdisk/models/emulator.dart';
 import 'package:flipdisk/models/window_state.dart';
@@ -209,6 +210,14 @@ void main() {
     expect(reloaded.windowState, equals(windowState));
     expect(reloaded.sourcePaneWidth, 320);
     expect(reloaded.listFraction, 0.6);
+  });
+
+  test('表示言語が保存され、読み込みで復元される', () async {
+    expect(model.language, AppLanguage.ja);
+    await model.setLanguage(AppLanguage.en);
+
+    final reloaded = await LibraryModel.loadFrom(paths);
+    expect(reloaded.language, AppLanguage.en);
   });
 
   test('launchGame は ROM が存在しない場合 romNotFound を返す', () async {

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../i18n/app_strings.dart';
 import '../models/game.dart';
 import '../models/param_def.dart';
 import 'app_paths.dart';
@@ -197,25 +198,28 @@ const _reservedParamKeys = {
 final RegExp _validParamKeyPattern = RegExp(r'^[a-zA-Z0-9_]+$');
 
 /// Emulator の `paramDefs` を保存する前に検証する純関数（仕様書 §6.3 / §7.2）。
-/// 違反があればエラーメッセージ（日本語）のリストを返す。問題なければ空リスト。
-List<String> validateParamDefs(List<ParamDef> paramDefs) {
+/// 違反があればエラーメッセージのリストを返す。問題なければ空リスト。
+List<String> validateParamDefs(
+  List<ParamDef> paramDefs, {
+  AppStrings strings = const AppStrings(AppLanguage.ja),
+}) {
   final errors = <String>[];
   final seenKeys = <String>{};
   for (final def in paramDefs) {
     if (!_validParamKeyPattern.hasMatch(def.key)) {
-      errors.add('キー「${def.key}」は英数字と _ のみ使用できます');
+      errors.add(strings.validationKeyInvalid(def.key));
     }
     if (_reservedParamKeys.contains(def.key)) {
-      errors.add('キー「${def.key}」は予約語のため使用できません');
+      errors.add(strings.validationKeyReserved(def.key));
     }
     if (!seenKeys.add(def.key)) {
-      errors.add('キー「${def.key}」が重複しています');
+      errors.add(strings.validationKeyDuplicate(def.key));
     }
     if (def.type == ParamType.choice) {
       if (def.choices.isEmpty) {
-        errors.add('キー「${def.key}」は choice 型のため選択肢が 1 つ以上必要です');
+        errors.add(strings.validationChoiceRequired(def.key));
       } else if (!def.choices.contains(def.defaultValue)) {
-        errors.add('キー「${def.key}」の既定値は選択肢のいずれかである必要があります');
+        errors.add(strings.validationDefaultNotInChoices(def.key));
       }
     }
   }

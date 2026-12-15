@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../i18n/app_strings.dart';
+
 /// macOS 風メニューの 1 項目分。
 class MacMenuItem<T> {
   const MacMenuItem({
@@ -64,7 +66,7 @@ Future<T?> showMacMenu<T>({
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'メニュー',
+    barrierLabel: AppStrings.of(context).menuBarrierLabel,
     barrierColor: const Color(0x00000000),
     transitionDuration: const Duration(milliseconds: 90),
     transitionBuilder: (context, animation, _, child) => FadeTransition(

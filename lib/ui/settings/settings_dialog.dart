@@ -1,11 +1,12 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../library_model.dart';
 import '../common/mac_controls.dart';
 import '../common/mac_dialog.dart';
 import '../dialogs/emulator_manager_dialog.dart';
 
-/// 設定ダイアログ（仕様書 §9: エミュレータ管理と効果音オン/オフのみ）。
+/// 設定ダイアログ（仕様書 §9: エミュレータ管理と効果音オン/オフ、表示言語）。
 Future<void> showSettingsDialog({
   required BuildContext context,
   required LibraryModel model,
@@ -23,16 +24,34 @@ class _SettingsDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
     final content = ListenableBuilder(
       listenable: model,
       builder: (context, _) {
         return Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: MacPopupButton<AppLanguage>(
+                key: const Key('languageDropdown'),
+                label: strings.languageLabel,
+                value: model.language,
+                items: [
+                  MacPopupOption(AppLanguage.ja, strings.japanese),
+                  MacPopupOption(AppLanguage.en, strings.english),
+                ],
+                onChanged: (value) => model.setLanguage(value),
+              ),
+            ),
+            const SizedBox(height: 10),
+            const MacDivider(),
+            const SizedBox(height: 4),
             MacListRow(
               key: const Key('emulatorManagerEntry'),
               icon: CupertinoIcons.settings,
-              title: 'エミュレータ管理',
+              title: strings.emulatorManager,
               onTap: () =>
                   showEmulatorManagerDialog(context: context, model: model),
             ),
@@ -42,7 +61,7 @@ class _SettingsDialog extends StatelessWidget {
             MacSwitchRow(
               key: const Key('soundEnabledSwitch'),
               icon: CupertinoIcons.volume_up,
-              label: '効果音',
+              label: strings.soundEffects,
               value: model.soundEnabled,
               onChanged: (value) => model.setSoundEnabled(value),
             ),
@@ -51,11 +70,14 @@ class _SettingsDialog extends StatelessWidget {
       },
     );
     return MacDialog(
-      title: '設定',
+      title: strings.settings,
       width: 380,
       actions: [
         const Spacer(),
-        MacButton(label: '閉じる', onPressed: () => Navigator.of(context).pop()),
+        MacButton(
+          label: strings.close,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
       ],
       child: content,
     );

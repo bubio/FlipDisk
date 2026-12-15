@@ -1,3 +1,4 @@
+import '../i18n/app_language.dart';
 import 'emulator.dart';
 import 'game.dart';
 import 'window_state.dart';
@@ -19,6 +20,7 @@ class LibraryData {
     this.sortKey = GameSortKey.lastPlayed,
     this.sortAscending = false,
     this.soundEnabled = true,
+    this.language = AppLanguage.ja,
     this.windowState,
     this.sourcePaneWidth = defaultSourcePaneWidth,
     this.listFraction = defaultListFraction,
@@ -37,6 +39,7 @@ class LibraryData {
   GameSortKey sortKey;
   bool sortAscending;
   bool soundEnabled;
+  AppLanguage language;
   WindowState? windowState;
   double sourcePaneWidth;
   double listFraction;
@@ -54,6 +57,10 @@ class LibraryData {
       sortKey: sort.key,
       sortAscending: sort.ascending,
       soundEnabled: json['soundEnabled'] as bool? ?? true,
+      language: AppLanguage.values.firstWhere(
+        (value) => value.name == json['language'],
+        orElse: () => AppLanguage.ja,
+      ),
       windowState: WindowState.fromJson(json['window']),
       sourcePaneWidth: _readPositive(
         json['sourcePaneWidth'],
@@ -71,6 +78,7 @@ class LibraryData {
       'sortKey': sortKey.name,
       'sortAscending': sortAscending,
       'soundEnabled': soundEnabled,
+      'language': language.name,
       'window': windowState?.toJson(),
       'sourcePaneWidth': sourcePaneWidth,
       'listFraction': listFraction,
