@@ -8,6 +8,11 @@ Bubilator88を主なターゲットとしています。
 
 https://bubio.github.io/Bubilator88/
 
+<p align="center">
+  <img src="docs/Screenshot.png" alt="FlipDisk Screenhot">
+</p>
+
+
 ## 主な機能
 
 - ゲームライブラリ（登録・編集・削除）とパッケージ画像表示
@@ -18,8 +23,6 @@ https://bubio.github.io/Bubilator88/
 - エミュレータは「実行ファイル+起動引数」の登録だけで対応（コマンドラインとカスタムURLスキームの両方）
 - 右クリックからROMの置き場所をファイルマネージャで表示
 - UIの日本語 / 英語切り替えと外観（ライト / ダーク / システム設定）
-
-エミュレータ制御API・コントローラー管理・クラウド同期などは対象外。
 
 ## ドキュメント
 
