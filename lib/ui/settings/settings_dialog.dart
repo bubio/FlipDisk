@@ -2,11 +2,12 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../../i18n/app_strings.dart';
 import '../../library_model.dart';
+import '../../models/app_theme.dart';
 import '../common/mac_controls.dart';
 import '../common/mac_dialog.dart';
 import '../dialogs/emulator_manager_dialog.dart';
 
-/// 設定ダイアログ（仕様書 §9: エミュレータ管理と効果音オン/オフ、表示言語）。
+/// 設定ダイアログ（仕様書 §9: エミュレータ管理と効果音オン/オフ、表示言語、外観）。
 Future<void> showSettingsDialog({
   required BuildContext context,
   required LibraryModel model,
@@ -43,6 +44,21 @@ class _SettingsDialog extends StatelessWidget {
                   MacPopupOption(AppLanguage.en, strings.english),
                 ],
                 onChanged: (value) => model.setLanguage(value),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: MacPopupButton<AppThemeMode>(
+                key: const Key('themeDropdown'),
+                label: strings.themeLabel,
+                value: model.themeMode,
+                items: [
+                  MacPopupOption(AppThemeMode.light, strings.themeLight),
+                  MacPopupOption(AppThemeMode.dark, strings.themeDark),
+                  MacPopupOption(AppThemeMode.system, strings.themeSystem),
+                ],
+                onChanged: (value) => model.setThemeMode(value),
               ),
             ),
             const SizedBox(height: 10),

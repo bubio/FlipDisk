@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flipdisk/i18n/app_strings.dart';
 import 'package:flipdisk/library_model.dart';
 import 'package:flipdisk/models/emulator.dart';
+import 'package:flipdisk/models/app_theme.dart';
 import 'package:flipdisk/models/window_state.dart';
 import 'package:flipdisk/services/app_paths.dart';
 import 'package:flipdisk/services/launcher.dart';
@@ -218,6 +219,14 @@ void main() {
 
     final reloaded = await LibraryModel.loadFrom(paths);
     expect(reloaded.language, AppLanguage.en);
+  });
+
+  test('外観設定が保存され、読み込みで復元される', () async {
+    expect(model.themeMode, AppThemeMode.system);
+    await model.setThemeMode(AppThemeMode.dark);
+
+    final reloaded = await LibraryModel.loadFrom(paths);
+    expect(reloaded.themeMode, AppThemeMode.dark);
   });
 
   test('launchGame は ROM が存在しない場合 romNotFound を返す', () async {

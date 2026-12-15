@@ -35,9 +35,14 @@ class FlipDiskApp extends StatelessWidget {
       // Navigator の外側に辞書を配る（ダイアログからも同じ言語を参照できる）。
       builder: (context, child) => ListenableBuilder(
         listenable: model,
-        builder: (context, _) => AppStringsScope(
-          strings: AppStrings(model.language),
-          child: child ?? const SizedBox.shrink(),
+        builder: (context, _) => CupertinoTheme(
+          // ライト / ダークを選んだときはシステム設定より優先する（system は
+          // brightness を null にしてプラットフォームへ委ねる）。
+          data: CupertinoThemeData(brightness: model.themeMode.brightness),
+          child: AppStringsScope(
+            strings: AppStrings(model.language),
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
       home: _LibraryView(model: model),

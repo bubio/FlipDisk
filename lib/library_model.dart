@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import 'i18n/app_strings.dart';
+import 'models/app_theme.dart';
 import 'models/emulator.dart';
 import 'models/game.dart';
 import 'models/library_data.dart';
@@ -43,6 +44,7 @@ class LibraryModel extends ChangeNotifier {
   bool get sortAscending => _data.sortAscending;
   bool get soundEnabled => _data.soundEnabled;
   AppLanguage get language => _data.language;
+  AppThemeMode get themeMode => _data.themeMode;
   WindowState? get windowState => _data.windowState;
   double get sourcePaneWidth => _data.sourcePaneWidth;
   double get listFraction => _data.listFraction;
@@ -90,6 +92,14 @@ class LibraryModel extends ChangeNotifier {
   Future<void> setLanguage(AppLanguage language) async {
     if (_data.language == language) return;
     _data.language = language;
+    notifyListeners();
+    await _store.save(_data);
+  }
+
+  /// 外観も即座に切り替えたいので、言語と同じく保存を待たずに通知する。
+  Future<void> setThemeMode(AppThemeMode mode) async {
+    if (_data.themeMode == mode) return;
+    _data.themeMode = mode;
     notifyListeners();
     await _store.save(_data);
   }

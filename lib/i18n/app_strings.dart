@@ -49,6 +49,10 @@ class AppStrings {
   // 設定
   String get settings => isJapanese ? '設定' : 'Settings';
   String get languageLabel => isJapanese ? '言語' : 'Language';
+  String get themeLabel => isJapanese ? '外観' : 'Appearance';
+  String get themeLight => isJapanese ? 'ライト' : 'Light';
+  String get themeDark => isJapanese ? 'ダーク' : 'Dark';
+  String get themeSystem => isJapanese ? 'システム設定に従う' : 'Use System Setting';
   String get japanese => '日本語';
   String get english => 'English';
   String get soundEffects => isJapanese ? '効果音' : 'Sound Effects';
