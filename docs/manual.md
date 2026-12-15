@@ -1,9 +1,6 @@
 # FlipDisk ユーザーマニュアル
 
-FlipDisk の使い方。概要と開発者向け情報は [README](../README.md) と
-[開発ガイド](building.md) を参照。
-
-macOS / Windows / Linux で動作する（macOS を第一ターゲットとする）。
+FlipDisk の使い方。概要と開発者向け情報は [README](../README.md) と [開発ガイド](building.md) を参照。
 
 ## ゲームを登録する
 
@@ -37,12 +34,20 @@ macOS / Windows / Linux で動作する（macOS を第一ターゲットとす�
 ## データの保存場所
 
 ライブラリ情報（登録したエミュレータ・ゲーム・棚の状態）は単一の JSON として
-OS 標準のアプリデータディレクトリに保存される（macOS の例）。
+OS 標準のアプリデータディレクトリに保存される。
+
+| OS | 保存先 |
+|---|---|
+| macOS | `~/Library/Application Support/com.bubio.flipdisk/` |
+| Windows | `%APPDATA%\com.bubio\flipdisk\`（例: `C:\Users\<ユーザー名>\AppData\Roaming\com.bubio\flipdisk\`） |
+| Linux | `~/.local/share/com.bubio.flipdisk/`（`$XDG_DATA_HOME` を設定している場合はその下） |
+
+保存先ディレクトリの中身:
 
 ```
-~/Library/Application Support/com.bubio.flipdisk/library.json
-~/Library/Application Support/com.bubio.flipdisk/covers/   # カバー画像
-~/Library/Application Support/com.bubio.flipdisk/saves/    # {save_dir} 展開先
+library.json   # エミュレータ・ゲーム・棚の状態
+covers/        # カバー画像
+saves/         # {save_dir} 展開先
 ```
 
 ## エミュレータの設定
