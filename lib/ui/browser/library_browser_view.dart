@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../library_model.dart';
 import '../../models/game.dart';
 import '../../models/library_data.dart';
@@ -141,15 +142,20 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
   }
 
   Future<void> _showContextMenu(Game game, Offset globalPosition) async {
+    final strings = AppStrings.of(context);
     final selected = await showMacMenu<String>(
       context: context,
       position: globalPosition,
       minWidth: 160,
       items: [
-        const MacMenuItem(value: 'detail', label: '詳細'),
-        MacMenuItem(value: 'reveal', label: revealMenuLabel),
-        const MacMenuItem(value: 'edit', label: '編集'),
-        const MacMenuItem(value: 'delete', label: '削除', isDestructive: true),
+        MacMenuItem(value: 'detail', label: strings.details),
+        MacMenuItem(value: 'reveal', label: strings.revealInFileManager),
+        MacMenuItem(value: 'edit', label: strings.edit),
+        MacMenuItem(
+          value: 'delete',
+          label: strings.delete,
+          isDestructive: true,
+        ),
       ],
     );
     if (!mounted) return;
@@ -381,9 +387,10 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
   }
 
   Widget _buildStatusBar(List<Game> games, int selectedIndex) {
+    final strings = AppStrings.of(context);
     final status = games.isEmpty
-        ? '0 本'
-        : '${games.length} 本中 ${selectedIndex + 1} 本を選択';
+        ? strings.statusEmpty
+        : strings.statusSelection(games.length, selectedIndex);
     // 幅 900px 未満ではソース一覧を畳むため、選択中のソース名をここでも示す。
     final sourceName = _sourceName;
     final statusText = sourceName == null ? status : '$sourceName  ·  $status';
@@ -416,6 +423,7 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
 
   /// ステータスバー用のソース名。`all` のときは表示しない。
   String? get _sourceName {
+    final strings = AppStrings.of(context);
     final selection = _selection;
     switch (selection.dimension) {
       case SourceDimension.all:
@@ -423,20 +431,21 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
       case SourceDimension.emulator:
         return widget.model.emulatorById(selection.value!)?.name;
       case SourceDimension.genre:
-        return 'ジャンル: ${selection.value}';
+        return strings.sourceGenre(selection.value!);
       case SourceDimension.publisher:
-        return '発売元: ${selection.value}';
+        return strings.sourcePublisher(selection.value!);
     }
   }
 
   String get _sortLabel {
+    final strings = AppStrings.of(context);
     final name = switch (widget.model.sortKey) {
-      GameSortKey.title => 'タイトル',
-      GameSortKey.releaseYear => '発売年',
-      GameSortKey.publisher => '発売元',
-      GameSortKey.genre => 'ジャンル',
-      GameSortKey.emulator => 'エミュレータ',
-      GameSortKey.lastPlayed => '最終プレイ',
+      GameSortKey.title => strings.columnTitle,
+      GameSortKey.releaseYear => strings.columnReleaseYear,
+      GameSortKey.publisher => strings.columnPublisher,
+      GameSortKey.genre => strings.columnGenre,
+      GameSortKey.emulator => strings.columnEmulator,
+      GameSortKey.lastPlayed => strings.columnLastPlayed,
     };
     return '$name ${widget.model.sortAscending ? '▲' : '▼'}';
   }

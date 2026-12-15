@@ -1,0 +1,230 @@
+import 'dart:io';
+
+import 'package:cupertino_ui/cupertino_ui.dart';
+
+import 'app_language.dart';
+
+export 'app_language.dart';
+
+/// UI 文言の辞書。設定で選んだ言語（`LibraryData.language`）に応じて
+/// 日本語 / 英語を返す。ユーザーが入力したデータ（ゲーム名・エミュレータ名など）
+/// は翻訳しない。
+class AppStrings {
+  const AppStrings(this.language);
+
+  final AppLanguage language;
+
+  bool get isJapanese => language == AppLanguage.ja;
+
+  /// 直近の [AppStringsScope] から辞書を取る。スコープが無い場合（テストで
+  /// ウィジェットを単体表示する場合など）は日本語を既定にする。
+  static AppStrings of(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<AppStringsScope>();
+    return scope?.strings ?? const AppStrings(AppLanguage.ja);
+  }
+
+  // 共通
+  String get close => isJapanese ? '閉じる' : 'Close';
+  String get cancel => isJapanese ? 'キャンセル' : 'Cancel';
+  String get save => isJapanese ? '保存' : 'Save';
+  String get add => isJapanese ? '追加' : 'Add';
+  String get edit => isJapanese ? '編集' : 'Edit';
+  String get delete => isJapanese ? '削除' : 'Delete';
+  String get ok => 'OK';
+  String get searchHint => isJapanese ? '検索' : 'Search';
+  String get menuBarrierLabel => isJapanese ? 'メニュー' : 'Menu';
+
+  /// ファイルマネージャで ROM を表示するメニュー項目（OS ごとの名称）。
+  String get revealInFileManager {
+    if (isJapanese) {
+      if (Platform.isMacOS) return 'Finderで開く';
+      if (Platform.isWindows) return 'エクスプローラーで開く';
+      return 'ファイルマネージャで開く';
+    }
+    if (Platform.isMacOS) return 'Reveal in Finder';
+    if (Platform.isWindows) return 'Show in Explorer';
+    return 'Open in File Manager';
+  }
+
+  // 設定
+  String get settings => isJapanese ? '設定' : 'Settings';
+  String get languageLabel => isJapanese ? '言語' : 'Language';
+  String get japanese => '日本語';
+  String get english => 'English';
+  String get soundEffects => isJapanese ? '効果音' : 'Sound Effects';
+
+  // メイン画面
+  String get addGameSemantic => isJapanese ? 'ゲームを追加' : 'Add game';
+  String get settingsSemantic => isJapanese ? '設定' : 'Settings';
+  String get emptyLibraryHint => isJapanese
+      ? 'ROM ファイルをドラッグ&ドロップして登録してください'
+      : 'Drag and drop a ROM file here to add a game';
+
+  // ソース一覧
+  String get librarySection => isJapanese ? 'ライブラリ' : 'LIBRARY';
+  String get allGames => isJapanese ? 'すべてのゲーム' : 'All Games';
+  String get emulators => isJapanese ? 'エミュレータ' : 'Emulators';
+  String get genres => isJapanese ? 'ジャンル' : 'Genres';
+  String get publishers => isJapanese ? '発売元' : 'Publishers';
+  String get none => isJapanese ? '（なし）' : '(None)';
+  String sourceGenre(String value) =>
+      isJapanese ? 'ジャンル: $value' : 'Genre: $value';
+  String sourcePublisher(String value) =>
+      isJapanese ? '発売元: $value' : 'Publisher: $value';
+
+  // 一覧の列・並び順
+  String get columnTitle => isJapanese ? 'タイトル' : 'Title';
+  String get columnReleaseYear => isJapanese ? '発売年' : 'Year';
+  String get columnPublisher => isJapanese ? '発売元' : 'Publisher';
+  String get columnGenre => isJapanese ? 'ジャンル' : 'Genre';
+  String get columnEmulator => isJapanese ? 'エミュレータ' : 'Emulator';
+  String get columnLastPlayed => isJapanese ? '最終プレイ' : 'Last Played';
+
+  // ステータスバー
+  String get statusEmpty => isJapanese ? '0 本' : 'No games';
+  String statusSelection(int total, int index) => isJapanese
+      ? '$total 本中 ${index + 1} 本を選択'
+      : '${index + 1} of $total selected';
+  String get noMatchingGames =>
+      isJapanese ? '該当するゲームがありません' : 'No matching games';
+
+  // 最終プレイの相対表示
+  String get today => isJapanese ? '今日' : 'Today';
+  String get yesterday => isJapanese ? '昨日' : 'Yesterday';
+  String daysAgo(int days) => isJapanese ? '$days日前' : '$days days ago';
+
+  // コンテキストメニュー・削除確認
+  String get details => isJapanese ? '詳細' : 'Details';
+  String get deleteGameTitle => isJapanese ? 'ゲームを削除' : 'Delete Game';
+  String deleteGameMessage(String title) =>
+      isJapanese ? '「$title」を削除しますか？' : 'Delete "$title"?';
+
+  // ゲーム登録・編集
+  String get addGameTitle => isJapanese ? 'ゲームを追加' : 'Add Game';
+  String get editGameTitle => isJapanese ? 'ゲームを編集' : 'Edit Game';
+  String get titleField => isJapanese ? 'タイトル' : 'Title';
+  String get romPathField => isJapanese ? 'ROM パス' : 'ROM Path';
+  String get emulatorField => isJapanese ? 'エミュレータ' : 'Emulator';
+  String get publisherField => isJapanese ? '発売元' : 'Publisher';
+  String get genreField => isJapanese ? 'ジャンル' : 'Genre';
+  String get releaseYearField => isJapanese ? '発売年' : 'Year';
+  String get releaseMonthField => isJapanese ? '発売月' : 'Month';
+  String get overviewField => isJapanese ? '概要' : 'Overview';
+  String get chooseRom => isJapanese ? 'ROM を選択' : 'Choose ROM';
+  String get chooseCoverImage => isJapanese ? 'カバー画像を選択' : 'Choose Cover Image';
+  String get imageFileType => isJapanese ? '画像' : 'Images';
+  String get launchParamsSection =>
+      isJapanese ? '起動パラメータ' : 'Launch Parameters';
+  String get bankNone => isJapanese ? 'なし（空）' : 'None (empty)';
+
+  // エミュレータ管理
+  String get emulatorManager => isJapanese ? 'エミュレータ管理' : 'Emulator Manager';
+  String get noEmulators =>
+      isJapanese ? 'エミュレータ未登録' : 'No emulators registered';
+  String get addEmulatorTitle => isJapanese ? 'エミュレータを追加' : 'Add Emulator';
+  String get editEmulatorTitle => isJapanese ? 'エミュレータを編集' : 'Edit Emulator';
+  String get nameField => isJapanese ? '名前' : 'Name';
+  String get executableField => isJapanese ? '実行ファイル' : 'Executable';
+  String get chooseExecutable => isJapanese ? '実行ファイルを選択' : 'Choose Executable';
+  String get launchModeField => isJapanese ? '起動方式' : 'Launch Method';
+  String get launchModeCommandLine => isJapanese ? 'コマンドライン' : 'Command Line';
+  String get launchModeUrl => isJapanese ? 'URL スキーム' : 'URL Scheme';
+  String get argumentsField => isJapanese ? '引数' : 'Arguments';
+  String get urlTemplateField => isJapanese ? 'URL テンプレート' : 'URL Template';
+  String get urlTemplateHint => '例: bubilator88://boot?arg=-{system}&arg={rom}';
+  String get paramDefsSection =>
+      isJapanese ? '起動パラメータ定義' : 'Launch Parameter Definitions';
+  String get addParameter => isJapanese ? 'パラメータを追加' : 'Add Parameter';
+  String get removeParameter => isJapanese ? 'パラメータを削除' : 'Remove Parameter';
+  String get paramKey => isJapanese ? 'キー' : 'Key';
+  String get paramLabel => isJapanese ? '表示名' : 'Display Name';
+  String get paramType => isJapanese ? '種別' : 'Type';
+  String get paramChoices => isJapanese ? '選択肢(|区切り)' : 'Choices (| separated)';
+  String get paramDefault => isJapanese ? '既定値' : 'Default';
+
+  // フォルダ一括取込
+  String get folderImport => isJapanese ? 'フォルダ一括取込' : 'Import Folder';
+  String importResult(int added, int skipped) => isJapanese
+      ? '登録 $added 件 / スキップ $skipped 件'
+      : 'Added $added / Skipped $skipped';
+  String detectedCount(int count) =>
+      isJapanese ? '検出件数: $count 件' : '$count ROM files found';
+  String get noTargetRoms =>
+      isJapanese ? '対象 ROM が見つかりませんでした' : 'No ROM files found';
+  String get runImport => isJapanese ? '取込実行' : 'Import';
+
+  // エラー表示
+  String get launchFailedTitle => isJapanese ? '起動に失敗しました' : 'Failed to Launch';
+  String executableNotFound(String path) =>
+      isJapanese ? '実行ファイルが見つかりません:\n$path' : 'Executable not found:\n$path';
+  String romNotFound(String path) =>
+      isJapanese ? 'ROM ファイルが見つかりません:\n$path' : 'ROM file not found:\n$path';
+  String processStartFailed(String path) => isJapanese
+      ? 'プロセスの起動に失敗しました:\n$path'
+      : 'Failed to start the process:\n$path';
+  String get unknownError =>
+      isJapanese ? '不明なエラーが発生しました。' : 'An unknown error occurred.';
+  String get fileManagerFailedTitle =>
+      isJapanese ? 'ファイルマネージャを開けませんでした' : 'Could Not Open File Manager';
+
+  // 詳細画面
+  String get backToLibrary => isJapanese ? 'ライブラリへ戻る' : 'Back to Library';
+  String get launch => isJapanese ? '起動' : 'Launch';
+  String lastPlayedChip(String date) =>
+      isJapanese ? '最終プレイ  $date' : 'Last played  $date';
+
+  /// 発売年月の表示（詳細画面）。英語は月名を使う。
+  String releaseLabel(int year, int? month) {
+    if (month == null) return isJapanese ? '$year年' : '$year';
+    if (isJapanese) return '$year年${month.toString().padLeft(2, '0')}月';
+    if (month < 1 || month > 12) return '$year/$month';
+    return '${_englishMonths[month - 1]} $year';
+  }
+
+  // 起動パラメータ定義の検証
+  String validationKeyInvalid(String key) => isJapanese
+      ? 'キー「$key」は英数字と _ のみ使用できます'
+      : 'Key "$key" may only contain letters, digits, and _.';
+  String validationKeyReserved(String key) => isJapanese
+      ? 'キー「$key」は予約語のため使用できません'
+      : 'Key "$key" is reserved and cannot be used.';
+  String validationKeyDuplicate(String key) =>
+      isJapanese ? 'キー「$key」が重複しています' : 'Key "$key" is duplicated.';
+  String validationChoiceRequired(String key) => isJapanese
+      ? 'キー「$key」は choice 型のため選択肢が 1 つ以上必要です'
+      : 'Key "$key" is choice type, so at least one choice is required.';
+  String validationDefaultNotInChoices(String key) => isJapanese
+      ? 'キー「$key」の既定値は選択肢のいずれかである必要があります'
+      : 'The default value for "$key" must be one of its choices.';
+}
+
+const _englishMonths = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/// 現在の表示言語をウィジェットツリーへ配る。`CupertinoApp.builder` で
+/// Navigator の外側（ダイアログも参照できる位置）に置く。
+class AppStringsScope extends InheritedWidget {
+  const AppStringsScope({
+    super.key,
+    required this.strings,
+    required super.child,
+  });
+
+  final AppStrings strings;
+
+  @override
+  bool updateShouldNotify(AppStringsScope oldWidget) =>
+      oldWidget.strings.language != strings.language;
+}

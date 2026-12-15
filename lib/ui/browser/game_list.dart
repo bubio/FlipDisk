@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../models/game.dart';
 import '../../models/library_data.dart';
 
@@ -106,6 +107,7 @@ class _GameListViewState extends State<GameListView> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 760;
@@ -121,7 +123,7 @@ class _GameListViewState extends State<GameListView> {
               child: widget.games.isEmpty
                   ? Center(
                       child: Text(
-                        '該当するゲームがありません',
+                        strings.noMatchingGames,
                         style: TextStyle(
                           fontSize: 12,
                           color: CupertinoDynamicColor.resolve(
@@ -175,6 +177,7 @@ class _ListHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
     final style = TextStyle(
       fontSize: 11,
       fontWeight: FontWeight.w600,
@@ -215,14 +218,14 @@ class _ListHeader extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          cell(5, 'タイトル', GameSortKey.title),
-          cell(2, '発売年', GameSortKey.releaseYear),
+          cell(5, strings.columnTitle, GameSortKey.title),
+          cell(2, strings.columnReleaseYear, GameSortKey.releaseYear),
           if (!compact) ...[
-            cell(3, '発売元', GameSortKey.publisher),
-            cell(2, 'ジャンル', GameSortKey.genre),
+            cell(3, strings.columnPublisher, GameSortKey.publisher),
+            cell(2, strings.columnGenre, GameSortKey.genre),
           ],
-          cell(2, 'エミュレータ', GameSortKey.emulator),
-          cell(2, '最終プレイ', GameSortKey.lastPlayed),
+          cell(2, strings.columnEmulator, GameSortKey.emulator),
+          cell(2, strings.columnLastPlayed, GameSortKey.lastPlayed),
         ],
       ),
     );
@@ -412,7 +415,7 @@ class _GameRowState extends State<_GameRow> {
                   cell(2, widget.game.genre ?? ''),
                 ],
                 cell(2, widget.emulatorName),
-                cell(2, _formatLastPlayed(widget.game.lastPlayedAt)),
+                cell(2, _formatLastPlayed(context, widget.game.lastPlayedAt)),
               ],
             ),
           ),
@@ -430,8 +433,9 @@ String _formatRelease(Game game) {
   return '$year/${month.toString().padLeft(2, '0')}';
 }
 
-String _formatLastPlayed(DateTime? lastPlayedAt) {
+String _formatLastPlayed(BuildContext context, DateTime? lastPlayedAt) {
   if (lastPlayedAt == null) return '—';
+  final strings = AppStrings.of(context);
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
   final played = DateTime(
@@ -440,9 +444,9 @@ String _formatLastPlayed(DateTime? lastPlayedAt) {
     lastPlayedAt.day,
   );
   final days = today.difference(played).inDays;
-  if (days <= 0) return '今日';
-  if (days == 1) return '昨日';
-  if (days < 7) return '$days日前';
+  if (days <= 0) return strings.today;
+  if (days == 1) return strings.yesterday;
+  if (days < 7) return strings.daysAgo(days);
   return '${lastPlayedAt.year}/'
       '${lastPlayedAt.month.toString().padLeft(2, '0')}/'
       '${lastPlayedAt.day.toString().padLeft(2, '0')}';

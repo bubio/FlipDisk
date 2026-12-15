@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import 'i18n/app_strings.dart';
 import 'models/emulator.dart';
 import 'models/game.dart';
 import 'models/library_data.dart';
@@ -41,6 +42,7 @@ class LibraryModel extends ChangeNotifier {
   GameSortKey get sortKey => _data.sortKey;
   bool get sortAscending => _data.sortAscending;
   bool get soundEnabled => _data.soundEnabled;
+  AppLanguage get language => _data.language;
   WindowState? get windowState => _data.windowState;
   double get sourcePaneWidth => _data.sourcePaneWidth;
   double get listFraction => _data.listFraction;
@@ -81,6 +83,15 @@ class LibraryModel extends ChangeNotifier {
     if (_data.soundEnabled == enabled) return;
     _data.soundEnabled = enabled;
     await _persist();
+  }
+
+  /// 表示言語は UI 全体の文言に影響するため、保存を待たずに通知して
+  /// 即座に切り替える（保存に失敗しても選択はこのセッション中有効）。
+  Future<void> setLanguage(AppLanguage language) async {
+    if (_data.language == language) return;
+    _data.language = language;
+    notifyListeners();
+    await _store.save(_data);
   }
 
   /// ウィンドウ状態は移動・リサイズ中に連続して届くため、ここではメモリ上だけ

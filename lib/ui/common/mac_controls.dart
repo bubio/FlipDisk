@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../i18n/app_strings.dart';
 import 'mac_menu.dart';
 
 /// フォームの項目ラベル。
@@ -93,13 +94,13 @@ class MacSearchField extends StatefulWidget {
     required this.controller,
     required this.onChanged,
     this.width = 220,
-    this.placeholder = '検索',
+    this.placeholder,
   });
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
   final double width;
-  final String placeholder;
+  final String? placeholder;
 
   @override
   State<MacSearchField> createState() => _MacSearchFieldState();
@@ -162,7 +163,7 @@ class _MacSearchFieldState extends State<MacSearchField> {
             setState(() {});
             widget.onChanged(value);
           },
-          placeholder: widget.placeholder,
+          placeholder: widget.placeholder ?? AppStrings.of(context).searchHint,
           style: macBodyStyle(context).copyWith(fontSize: 12),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
           prefix: const Padding(

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../library_model.dart';
 import '../../models/emulator.dart';
 import '../../models/game.dart';
@@ -40,20 +41,21 @@ Future<bool> confirmAndDeleteGame(
   LibraryModel model,
   Game game,
 ) async {
+  final strings = AppStrings.of(context);
   final confirmed = await showCupertinoDialog<bool>(
     context: context,
     builder: (context) => CupertinoAlertDialog(
-      title: const Text('ゲームを削除'),
-      content: Text('「${game.title}」を削除しますか？'),
+      title: Text(strings.deleteGameTitle),
+      content: Text(strings.deleteGameMessage(game.title)),
       actions: [
         CupertinoDialogAction(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('キャンセル'),
+          child: Text(strings.cancel),
         ),
         CupertinoDialogAction(
           isDestructiveAction: true,
           onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('削除'),
+          child: Text(strings.delete),
         ),
       ],
     ),
@@ -216,9 +218,13 @@ class _GameDialogState extends State<_GameDialog> {
   }
 
   Future<void> _pickCoverImage() async {
+    final strings = AppStrings.of(context);
     final file = await openFile(
-      acceptedTypeGroups: const [
-        XTypeGroup(label: '画像', extensions: ['png', 'jpg', 'jpeg', 'webp']),
+      acceptedTypeGroups: [
+        XTypeGroup(
+          label: strings.imageFileType,
+          extensions: const ['png', 'jpg', 'jpeg', 'webp'],
+        ),
       ],
     );
     if (file != null) {
@@ -287,6 +293,7 @@ class _GameDialogState extends State<_GameDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
     final emulators = widget.model.emulators;
     final existingCover = widget.existingGame?.coverImage;
     final currentEmulator = _currentEmulator();
@@ -304,7 +311,7 @@ class _GameDialogState extends State<_GameDialog> {
         children: [
           MacTextField(
             key: const Key('gameTitleField'),
-            label: 'Title',
+            label: strings.titleField,
             controller: _titleController,
           ),
           const SizedBox(height: 10),
@@ -314,7 +321,7 @@ class _GameDialogState extends State<_GameDialog> {
               Expanded(
                 child: MacTextField(
                   key: const Key('gameRomPathField'),
-                  label: 'ROM Path',
+                  label: strings.romPathField,
                   controller: _romPathController,
                   onChanged: (value) => _refreshD88Banks(value.trim()),
                 ),
@@ -322,7 +329,7 @@ class _GameDialogState extends State<_GameDialog> {
               const SizedBox(width: 6),
               MacIconButton(
                 icon: CupertinoIcons.folder,
-                semanticLabel: 'ROM を選択',
+                semanticLabel: strings.chooseRom,
                 onPressed: _pickRomPath,
               ),
             ],
@@ -330,7 +337,7 @@ class _GameDialogState extends State<_GameDialog> {
           const SizedBox(height: 10),
           MacPopupButton<String>(
             key: const Key('gameEmulatorDropdown'),
-            label: 'Emulator',
+            label: strings.emulatorField,
             value: _emulatorId ?? '',
             enabled: emulators.isNotEmpty,
             items: [
@@ -345,13 +352,13 @@ class _GameDialogState extends State<_GameDialog> {
           const SizedBox(height: 10),
           MacTextField(
             key: const Key('gamePublisherField'),
-            label: '発売元',
+            label: strings.publisherField,
             controller: _publisherController,
           ),
           const SizedBox(height: 10),
           MacTextField(
             key: const Key('gameGenreField'),
-            label: 'ジャンル',
+            label: strings.genreField,
             controller: _genreController,
           ),
           const SizedBox(height: 10),
@@ -361,7 +368,7 @@ class _GameDialogState extends State<_GameDialog> {
               Expanded(
                 child: MacTextField(
                   key: const Key('gameReleaseYearField'),
-                  label: '発売年',
+                  label: strings.releaseYearField,
                   controller: _releaseYearController,
                   keyboardType: TextInputType.number,
                 ),
@@ -370,7 +377,7 @@ class _GameDialogState extends State<_GameDialog> {
               Expanded(
                 child: MacTextField(
                   key: const Key('gameReleaseMonthField'),
-                  label: '発売月',
+                  label: strings.releaseMonthField,
                   controller: _releaseMonthController,
                   keyboardType: TextInputType.number,
                 ),
@@ -380,7 +387,7 @@ class _GameDialogState extends State<_GameDialog> {
           const SizedBox(height: 10),
           MacTextField(
             key: const Key('gameOverviewField'),
-            label: '概要',
+            label: strings.overviewField,
             controller: _overviewController,
             minLines: 2,
             maxLines: 4,
@@ -400,42 +407,54 @@ class _GameDialogState extends State<_GameDialog> {
                 ),
                 const SizedBox(width: 8),
               ],
-              MacButton(label: 'カバー画像を選択', onPressed: _pickCoverImage),
+              MacButton(
+                label: strings.chooseCoverImage,
+                onPressed: _pickCoverImage,
+              ),
             ],
           ),
           if (currentEmulator != null &&
               currentEmulator.paramDefs.isNotEmpty) ...[
             const SizedBox(height: 14),
-            const MacSectionLabel('起動パラメータ'),
+            MacSectionLabel(strings.launchParamsSection),
             for (final def in currentEmulator.paramDefs)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: _buildParamField(currentEmulator.id, def),
+                child: _buildParamField(currentEmulator.id, def, strings),
               ),
           ],
         ],
       ),
     );
     return MacDialog(
-      title: widget.existingGame == null ? 'ゲームを追加' : 'ゲームを編集',
+      title: widget.existingGame == null
+          ? strings.addGameTitle
+          : strings.editGameTitle,
       width: 420,
       actions: [
         if (widget.existingGame != null)
           MacButton(
-            label: '削除',
+            label: strings.delete,
             style: MacButtonStyle.destructive,
             onPressed: _delete,
           ),
         const Spacer(),
-        MacButton(label: 'キャンセル', onPressed: () => Navigator.of(context).pop()),
+        MacButton(
+          label: strings.cancel,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         const SizedBox(width: 4),
-        MacButton(label: '保存', style: MacButtonStyle.primary, onPressed: _save),
+        MacButton(
+          label: strings.save,
+          style: MacButtonStyle.primary,
+          onPressed: _save,
+        ),
       ],
       child: content,
     );
   }
 
-  Widget _buildParamField(String emulatorId, ParamDef def) {
+  Widget _buildParamField(String emulatorId, ParamDef def, AppStrings strings) {
     switch (def.type) {
       case ParamType.choice:
         return MacPopupButton<String>(
@@ -460,7 +479,7 @@ class _GameDialogState extends State<_GameDialog> {
             label: def.label,
             value: validValues.contains(currentValue) ? currentValue : '',
             items: [
-              const MacPopupOption('', 'なし（空）'),
+              MacPopupOption('', strings.bankNone),
               for (final bank in banks)
                 MacPopupOption(
                   '${bank.number}',

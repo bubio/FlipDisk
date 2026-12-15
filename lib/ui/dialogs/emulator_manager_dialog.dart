@@ -1,6 +1,7 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../library_model.dart';
 import '../../models/emulator.dart';
 import '../../models/param_def.dart';
@@ -34,6 +35,7 @@ class _EmulatorManagerDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
     final content = SizedBox(
       height: 300,
       child: ListenableBuilder(
@@ -46,7 +48,7 @@ class _EmulatorManagerDialog extends StatelessWidget {
                 child: emulators.isEmpty
                     ? Center(
                         child: Text(
-                          'エミュレータ未登録',
+                          strings.noEmulators,
                           style: TextStyle(
                             fontSize: 13,
                             color: CupertinoDynamicColor.resolve(
@@ -67,13 +69,13 @@ class _EmulatorManagerDialog extends StatelessWidget {
                             trailing: [
                               MacIconButton(
                                 icon: CupertinoIcons.pencil,
-                                semanticLabel: '編集',
+                                semanticLabel: strings.edit,
                                 onPressed: () =>
                                     _showForm(context, existing: emulator),
                               ),
                               MacIconButton(
                                 icon: CupertinoIcons.delete,
-                                semanticLabel: '削除',
+                                semanticLabel: strings.delete,
                                 color: CupertinoColors.systemRed,
                                 onPressed: () =>
                                     model.deleteEmulator(emulator.id),
@@ -87,7 +89,7 @@ class _EmulatorManagerDialog extends StatelessWidget {
               Align(
                 alignment: Alignment.centerLeft,
                 child: MacButton(
-                  label: '追加',
+                  label: strings.add,
                   icon: CupertinoIcons.add,
                   onPressed: () => _showForm(context),
                 ),
@@ -98,11 +100,14 @@ class _EmulatorManagerDialog extends StatelessWidget {
       ),
     );
     return MacDialog(
-      title: 'エミュレータ管理',
+      title: strings.emulatorManager,
       width: 480,
       actions: [
         const Spacer(),
-        MacButton(label: '閉じる', onPressed: () => Navigator.of(context).pop()),
+        MacButton(
+          label: strings.close,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
       ],
       child: content,
     );
@@ -223,7 +228,10 @@ class _EmulatorFormDialogState extends State<_EmulatorFormDialog> {
     if (name.isEmpty || executable.isEmpty) return;
 
     final paramDefs = _paramDefRows.map((row) => row.toParamDef()).toList();
-    final errors = validateParamDefs(paramDefs);
+    final errors = validateParamDefs(
+      paramDefs,
+      strings: AppStrings.of(context),
+    );
     if (errors.isNotEmpty) {
       setState(() => _paramDefsError = errors.join('\n'));
       return;
@@ -251,6 +259,7 @@ class _EmulatorFormDialogState extends State<_EmulatorFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
     final content = SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -258,7 +267,7 @@ class _EmulatorFormDialogState extends State<_EmulatorFormDialog> {
         children: [
           MacTextField(
             key: const Key('emulatorNameField'),
-            label: 'Name',
+            label: strings.nameField,
             controller: _nameController,
           ),
           const SizedBox(height: 10),
@@ -268,14 +277,14 @@ class _EmulatorFormDialogState extends State<_EmulatorFormDialog> {
               Expanded(
                 child: MacTextField(
                   key: const Key('emulatorExecutableField'),
-                  label: 'Executable',
+                  label: strings.executableField,
                   controller: _executableController,
                 ),
               ),
               const SizedBox(width: 6),
               MacIconButton(
                 icon: CupertinoIcons.folder,
-                semanticLabel: '実行ファイルを選択',
+                semanticLabel: strings.chooseExecutable,
                 onPressed: _pickExecutable,
               ),
             ],
@@ -283,25 +292,30 @@ class _EmulatorFormDialogState extends State<_EmulatorFormDialog> {
           const SizedBox(height: 10),
           MacPopupButton<LaunchMode>(
             key: const Key('emulatorLaunchModeDropdown'),
-            label: '起動方式',
+            label: strings.launchModeField,
             value: _launchMode,
-            items: const [
-              MacPopupOption(LaunchMode.commandLine, 'コマンドライン'),
-              MacPopupOption(LaunchMode.url, 'URL スキーム'),
+            items: [
+              MacPopupOption(
+                LaunchMode.commandLine,
+                strings.launchModeCommandLine,
+              ),
+              MacPopupOption(LaunchMode.url, strings.launchModeUrl),
             ],
             onChanged: (value) => setState(() => _launchMode = value),
           ),
           const SizedBox(height: 10),
           MacTextField(
             key: const Key('emulatorArgumentsField'),
-            label: _launchMode == LaunchMode.url ? 'URL テンプレート' : 'Arguments',
+            label: _launchMode == LaunchMode.url
+                ? strings.urlTemplateField
+                : strings.argumentsField,
             controller: _argumentsController,
             placeholder: _launchMode == LaunchMode.url
-                ? '例: bubilator88://boot?arg=-{system}&arg={rom}'
+                ? strings.urlTemplateHint
                 : null,
           ),
           const SizedBox(height: 14),
-          const MacSectionLabel('起動パラメータ定義'),
+          MacSectionLabel(strings.paramDefsSection),
           for (var i = 0; i < _paramDefRows.length; i++)
             _ParamDefRowEditor(
               row: _paramDefRows[i],
@@ -312,7 +326,7 @@ class _EmulatorFormDialogState extends State<_EmulatorFormDialog> {
           Align(
             alignment: Alignment.centerLeft,
             child: MacButton(
-              label: 'パラメータを追加',
+              label: strings.addParameter,
               icon: CupertinoIcons.add,
               onPressed: _addParamDefRow,
             ),
@@ -335,13 +349,22 @@ class _EmulatorFormDialogState extends State<_EmulatorFormDialog> {
       ),
     );
     return MacDialog(
-      title: widget.existing == null ? 'エミュレータを追加' : 'エミュレータを編集',
+      title: widget.existing == null
+          ? strings.addEmulatorTitle
+          : strings.editEmulatorTitle,
       width: 620,
       actions: [
         const Spacer(),
-        MacButton(label: 'キャンセル', onPressed: () => Navigator.of(context).pop()),
+        MacButton(
+          label: strings.cancel,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         const SizedBox(width: 4),
-        MacButton(label: '保存', style: MacButtonStyle.primary, onPressed: _save),
+        MacButton(
+          label: strings.save,
+          style: MacButtonStyle.primary,
+          onPressed: _save,
+        ),
       ],
       child: content,
     );
@@ -361,6 +384,7 @@ class _ParamDefRowEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
@@ -370,20 +394,23 @@ class _ParamDefRowEditor extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: MacTextField(controller: row.keyController, label: 'キー'),
+                child: MacTextField(
+                  controller: row.keyController,
+                  label: strings.paramKey,
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: MacTextField(
                   controller: row.labelController,
-                  label: '表示名',
+                  label: strings.paramLabel,
                 ),
               ),
               const SizedBox(width: 8),
               SizedBox(
                 width: 130,
                 child: MacPopupButton<ParamType>(
-                  label: '種別',
+                  label: strings.paramType,
                   value: row.type,
                   items: const [
                     MacPopupOption(ParamType.choice, 'choice'),
@@ -395,7 +422,7 @@ class _ParamDefRowEditor extends StatelessWidget {
               ),
               MacIconButton(
                 icon: CupertinoIcons.delete,
-                semanticLabel: 'パラメータを削除',
+                semanticLabel: strings.removeParameter,
                 onPressed: onDelete,
               ),
             ],
@@ -407,7 +434,7 @@ class _ParamDefRowEditor extends StatelessWidget {
               Expanded(
                 child: MacTextField(
                   controller: row.choicesController,
-                  label: '選択肢(|区切り)',
+                  label: strings.paramChoices,
                   enabled: row.type == ParamType.choice,
                 ),
               ),
@@ -415,7 +442,7 @@ class _ParamDefRowEditor extends StatelessWidget {
               Expanded(
                 child: MacTextField(
                   controller: row.defaultValueController,
-                  label: '既定値',
+                  label: strings.paramDefault,
                 ),
               ),
             ],

@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../library_model.dart';
 import '../../models/game.dart';
 import '../../models/param_def.dart';
@@ -194,6 +195,7 @@ class _GameDetailViewState extends State<GameDetailView> {
   }
 
   Widget _buildTopBar() {
+    final strings = AppStrings.of(context);
     return Padding(
       // macOS では信号機（赤黄緑）と重ならないよう左に余白を確保する。
       padding: EdgeInsets.fromLTRB(Platform.isMacOS ? 84 : 20, 14, 20, 0),
@@ -201,7 +203,7 @@ class _GameDetailViewState extends State<GameDetailView> {
         children: [
           _GlassIconButton(
             icon: CupertinoIcons.back,
-            semanticLabel: 'ライブラリへ戻る',
+            semanticLabel: strings.backToLibrary,
             onPressed: _close,
           ),
         ],
@@ -283,8 +285,9 @@ class _GameDetailViewState extends State<GameDetailView> {
   }
 
   Widget _buildInfo(Game game, {required bool boundedHeight}) {
+    final strings = AppStrings.of(context);
     final emulator = widget.model.emulatorById(game.emulatorId);
-    final release = _formatRelease(game);
+    final release = _formatRelease(strings, game);
     final meta = [
       ?release,
       if (game.publisher != null && game.publisher!.isNotEmpty) game.publisher!,
@@ -311,7 +314,7 @@ class _GameDetailViewState extends State<GameDetailView> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               _DetailButton(
-                label: '起動',
+                label: strings.launch,
                 icon: CupertinoIcons.play_fill,
                 primary: true,
                 onPressed: () => _launch(game),
@@ -342,7 +345,11 @@ class _GameDetailViewState extends State<GameDetailView> {
           ],
           if (emulator != null || game.params.isNotEmpty) ...[
             const SizedBox(height: 18),
-            Wrap(spacing: 8, runSpacing: 8, children: _buildParamChips(game)),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _buildParamChips(game, strings),
+            ),
           ],
           if (game.overview != null && game.overview!.trim().isNotEmpty) ...[
             const SizedBox(height: 22),
@@ -379,7 +386,7 @@ class _GameDetailViewState extends State<GameDetailView> {
     );
   }
 
-  List<Widget> _buildParamChips(Game game) {
+  List<Widget> _buildParamChips(Game game, AppStrings strings) {
     final chips = <Widget>[];
     final emulator = widget.model.emulatorById(game.emulatorId);
     if (emulator != null) {
@@ -399,7 +406,7 @@ class _GameDetailViewState extends State<GameDetailView> {
     if (lastPlayed != null) {
       chips.add(
         _MetaChip(
-          label: '最終プレイ  ${_formatDateTime(lastPlayed)}',
+          label: strings.lastPlayedChip(_formatDateTime(lastPlayed)),
           icon: CupertinoIcons.clock,
         ),
       );
@@ -414,17 +421,18 @@ class _GameDetailViewState extends State<GameDetailView> {
   }
 
   Widget _buildActions(Game game) {
+    final strings = AppStrings.of(context);
     return Wrap(
       spacing: 10,
       runSpacing: 10,
       children: [
         _DetailButton(
-          label: '編集',
+          label: strings.edit,
           icon: CupertinoIcons.pencil,
           onPressed: () => _edit(game),
         ),
         _DetailButton(
-          label: '削除',
+          label: strings.delete,
           icon: CupertinoIcons.trash,
           destructive: true,
           onPressed: () => _delete(game),
@@ -450,12 +458,10 @@ class _GameDetailViewState extends State<GameDetailView> {
     );
   }
 
-  static String? _formatRelease(Game game) {
+  static String? _formatRelease(AppStrings strings, Game game) {
     final year = game.releaseYear;
     if (year == null) return null;
-    final month = game.releaseMonth;
-    if (month == null) return '$year年';
-    return '$year年${month.toString().padLeft(2, '0')}月';
+    return strings.releaseLabel(year, game.releaseMonth);
   }
 
   static String _formatDateTime(DateTime dateTime) {

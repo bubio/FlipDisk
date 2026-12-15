@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../library_model.dart';
 import '../../models/emulator.dart';
 import '../../models/param_def.dart';
@@ -118,6 +119,7 @@ class _BulkImportDialogState extends State<_BulkImportDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
     final candidates = _candidates;
     final emulators = widget.model.emulators;
     final result = _result;
@@ -125,7 +127,7 @@ class _BulkImportDialogState extends State<_BulkImportDialog> {
     Widget content;
     if (result != null) {
       content = Text(
-        '登録 ${result.added} 件 / スキップ ${result.skipped} 件',
+        strings.importResult(result.added, result.skipped),
         style: macBodyStyle(context),
       );
     } else if (candidates == null) {
@@ -140,7 +142,7 @@ class _BulkImportDialogState extends State<_BulkImportDialog> {
         children: [
           MacPopupButton<String>(
             key: const Key('bulkImportEmulatorDropdown'),
-            label: 'Emulator',
+            label: strings.emulatorField,
             value: _emulatorId ?? '',
             enabled: !_importing && emulators.isNotEmpty,
             items: [
@@ -150,7 +152,10 @@ class _BulkImportDialogState extends State<_BulkImportDialog> {
             onChanged: (value) => setState(() => _emulatorId = value),
           ),
           const SizedBox(height: 10),
-          Text('検出件数: ${candidates.length} 件', style: macBodyStyle(context)),
+          Text(
+            strings.detectedCount(candidates.length),
+            style: macBodyStyle(context),
+          ),
           const SizedBox(height: 8),
           if (_importing) ...[
             MacProgressBar(
@@ -169,7 +174,7 @@ class _BulkImportDialogState extends State<_BulkImportDialog> {
               child: candidates.isEmpty
                   ? Center(
                       child: Text(
-                        '対象 ROM が見つかりませんでした',
+                        strings.noTargetRoms,
                         style: TextStyle(
                           fontSize: 13,
                           color: CupertinoDynamicColor.resolve(
@@ -195,18 +200,18 @@ class _BulkImportDialogState extends State<_BulkImportDialog> {
     }
 
     return MacDialog(
-      title: 'フォルダ一括取込',
+      title: strings.folderImport,
       width: 500,
       actions: [
         const Spacer(),
         MacButton(
-          label: result != null ? '閉じる' : 'キャンセル',
+          label: result != null ? strings.close : strings.cancel,
           onPressed: _importing ? null : () => Navigator.of(context).pop(),
         ),
         if (result == null) ...[
           const SizedBox(width: 4),
           MacButton(
-            label: '取込実行',
+            label: strings.runImport,
             style: MacButtonStyle.primary,
             onPressed:
                 (_importing ||

@@ -4,6 +4,7 @@ import 'dart:ui' show AppExitResponse;
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 
+import 'i18n/app_strings.dart';
 import 'library_model.dart';
 import 'services/window_state.dart';
 import 'ui/browser/library_browser_view.dart';
@@ -31,6 +32,14 @@ class FlipDiskApp extends StatelessWidget {
     return CupertinoApp(
       title: 'FlipDisk',
       debugShowCheckedModeBanner: false,
+      // Navigator の外側に辞書を配る（ダイアログからも同じ言語を参照できる）。
+      builder: (context, child) => ListenableBuilder(
+        listenable: model,
+        builder: (context, _) => AppStringsScope(
+          strings: AppStrings(model.language),
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
       home: _LibraryView(model: model),
     );
   }
@@ -121,6 +130,7 @@ class _LibraryViewState extends State<_LibraryView> {
   @override
   Widget build(BuildContext context) {
     final model = widget.model;
+    final strings = AppStrings.of(context);
     return CupertinoPageScaffold(
       child: Column(
         children: [
@@ -133,13 +143,13 @@ class _LibraryViewState extends State<_LibraryView> {
             actions: [
               MacIconButton(
                 icon: CupertinoIcons.settings,
-                semanticLabel: '設定',
+                semanticLabel: strings.settingsSemantic,
                 onPressed: () =>
                     showSettingsDialog(context: context, model: model),
               ),
               MacIconButton(
                 icon: CupertinoIcons.add,
-                semanticLabel: 'ゲームを追加',
+                semanticLabel: strings.addGameSemantic,
                 onPressed: () => showGameDialog(context: context, model: model),
               ),
             ],
@@ -153,7 +163,7 @@ class _LibraryViewState extends State<_LibraryView> {
                   if (model.games.isEmpty) {
                     return Center(
                       child: Text(
-                        'ROM ファイルをドラッグ&ドロップして登録してください',
+                        strings.emptyLibraryHint,
                         style: TextStyle(
                           fontSize: 13,
                           color: CupertinoDynamicColor.resolve(

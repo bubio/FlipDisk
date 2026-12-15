@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../library_model.dart';
 import '../../models/game.dart';
 import 'game_case.dart';
@@ -319,7 +320,7 @@ class _CaseFlowViewState extends State<CaseFlowView>
     if (games.isEmpty || selectedIndex < 0) {
       return Center(
         child: Text(
-          '該当するゲームがありません',
+          AppStrings.of(context).noMatchingGames,
           style: TextStyle(
             fontSize: 13,
             color: CupertinoDynamicColor.resolve(
