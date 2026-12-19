@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.bubio.flipdisk</id>
+  <name>FlipDisk</name>
+  <summary>Retro game library and launcher</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="com.bubio">
+    <name>bubio</name>
+  </developer>
+  <launchable type="desktop-id">com.bubio.flipdisk.desktop</launchable>
+  <provides>
+    <binary>flipdisk</binary>
+  </provides>
+  <description>
+    <p>
+      FlipDisk is a launcher for retro game emulators. It keeps a library of
+      games with cover images and metadata, and starts each game with the
+      configured emulator command.
+    </p>
+    <p>
+      Games are launched by double-clicking or pressing Enter, and the library
+      can be searched, sorted, and exported as ZIP packages that include covers,
+      metadata, and game files.
+    </p>
+  </description>
+  <url type="homepage">https://github.com/bubio/FlipDisk</url>
+  <url type="bugtracker">https://github.com/bubio/FlipDisk/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-15"/>
+  </releases>
+</component>
