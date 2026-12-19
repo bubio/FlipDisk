@@ -86,9 +86,8 @@ class AppStrings {
 
   // ステータスバー
   String get statusEmpty => isJapanese ? '0 本' : 'No games';
-  String statusSelection(int total, int index) => isJapanese
-      ? '$total 本中 ${index + 1} 本を選択'
-      : '${index + 1} of $total selected';
+  String statusSelection(int total, int selected) =>
+      isJapanese ? '$total 本中 $selected 本を選択' : '$selected of $total selected';
   String get noMatchingGames =>
       isJapanese ? '該当するゲームがありません' : 'No matching games';
 
@@ -156,6 +155,35 @@ class AppStrings {
   String get noTargetRoms =>
       isJapanese ? '対象 ROM が見つかりませんでした' : 'No ROM files found';
   String get runImport => isJapanese ? '取込実行' : 'Import';
+
+  // エクスポート（ゲームパッケージ）
+  String get exportGames => isJapanese ? 'エクスポート' : 'Export';
+  String get exportMenuLabel => isJapanese ? 'エクスポート...' : 'Export…';
+  String get exportTitle => isJapanese ? 'ゲームをエクスポート' : 'Export Games';
+  String exportProgress(int done, int total) => '$done / $total';
+  String exportResult(int succeeded, int failed) {
+    if (failed == 0) {
+      return isJapanese ? '$succeeded 件を書き出しました' : '$succeeded exported';
+    }
+    return isJapanese
+        ? '$succeeded 件を書き出しました（$failed 件は失敗）'
+        : '$succeeded exported ($failed failed)';
+  }
+
+  String get exportDone => isJapanese ? '完了' : 'Done';
+  String get exportFailureTitle =>
+      isJapanese ? 'エクスポートできませんでした' : 'Could Not Export';
+  String get exportFailureRomNotFound =>
+      isJapanese ? 'ファイルが見つかりません' : 'File not found';
+  String get exportFailureInvalidD88 =>
+      isJapanese ? 'D88 ファイルとして読み取れません' : 'Not a readable D88 file';
+  String get exportFailureEmptyPlaylist => isJapanese
+      ? 'M3U に D88 が含まれていません'
+      : 'The M3U playlist contains no D88 files';
+  String get exportFailurePlaylistEntryUnsupported =>
+      isJapanese ? 'M3U の参照先が D88 ではありません' : 'An M3U entry is not a D88 file';
+  String get exportFailureWriteFailed =>
+      isJapanese ? '書き出しに失敗しました' : 'Failed to write the package';
 
   // エラー表示
   String get launchFailedTitle => isJapanese ? '起動に失敗しました' : 'Failed to Launch';

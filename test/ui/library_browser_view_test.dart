@@ -229,13 +229,109 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(model.selectedGameId, snatcher.id);
-    expect(find.text('3 本中 2 本を選択'), findsOneWidget);
+    expect(find.text('3 本中 1 本を選択'), findsOneWidget);
 
     await tester.tap(rowOf(ys));
     await tester.pumpAndSettle();
 
     expect(model.selectedGameId, ys.id);
+    expect(find.text('3 本中 1 本を選択'), findsOneWidget);
+  });
+
+  testWidgets('Cmd/Ctrl クリックで複数選択し、フローは最後のクリックに追従する', (tester) async {
+    await pumpBrowser(tester);
+
+    await tester.tap(rowOf(snatcher));
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.tap(rowOf(ys));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+
+    expect(model.selectedGameIds, {snatcher.id, ys.id});
+    expect(model.selectedGameId, ys.id);
+    expect(find.text('3 本中 2 本を選択'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(CaseFlowView), matching: find.text('Ys')),
+      findsWidgets,
+    );
+
+    // 選択中のアクティブ行をもう一度 Cmd クリックすると外れ、残りへ移る。
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.tap(rowOf(ys));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+
+    expect(model.selectedGameIds, {snatcher.id});
+    expect(model.selectedGameId, snatcher.id);
+    expect(find.text('3 本中 1 本を選択'), findsOneWidget);
+  });
+
+  testWidgets('Shift クリックで範囲選択し、Shift+矢印でも広げられる', (tester) async {
+    await pumpBrowser(tester);
+
+    await tester.tap(rowOf(dragon));
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.tap(rowOf(ys));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+
+    expect(model.selectedGameIds, {dragon.id, snatcher.id, ys.id});
+    expect(model.selectedGameId, ys.id);
     expect(find.text('3 本中 3 本を選択'), findsOneWidget);
+
+    await tester.tap(rowOf(dragon));
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+
+    expect(model.selectedGameIds, {dragon.id, snatcher.id, ys.id});
+    expect(model.selectedGameId, ys.id);
+    expect(find.text('3 本中 3 本を選択'), findsOneWidget);
+  });
+
+  testWidgets('Cmd/Ctrl+A で表示中のゲームをすべて選択する', (tester) async {
+    await pumpBrowser(tester);
+
+    await tester.tap(rowOf(snatcher));
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+
+    expect(model.selectedGameIds, {dragon.id, snatcher.id, ys.id});
+    expect(find.text('3 本中 3 本を選択'), findsOneWidget);
+    expect(model.selectedGames.length, 3);
+  });
+
+  testWidgets('複数選択中の行の右クリックは選択を保ち、未選択行の右クリックは単一選択にする', (tester) async {
+    await pumpBrowser(tester);
+
+    await tester.tap(rowOf(snatcher));
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.tap(rowOf(ys));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    expect(model.selectedGameIds, {snatcher.id, ys.id});
+
+    await tester.tap(rowOf(ys), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    expect(model.selectedGameIds, {snatcher.id, ys.id});
+    expect(find.text('3 本中 2 本を選択'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    await tester.tap(rowOf(dragon), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    expect(model.selectedGameIds, {dragon.id});
+    expect(model.selectedGameId, dragon.id);
+    expect(find.text('3 本中 1 本を選択'), findsOneWidget);
   });
 
   testWidgets('フロー中央にタイトルとエミュレータ名を 2 行で表示する', (tester) async {
@@ -305,6 +401,7 @@ void main() {
 
     expect(find.text('詳細'), findsOneWidget);
     expect(find.text(revealMenuLabel), findsOneWidget);
+    expect(find.text('エクスポート...'), findsOneWidget);
     expect(find.text('編集'), findsOneWidget);
     expect(find.text('削除'), findsOneWidget);
 

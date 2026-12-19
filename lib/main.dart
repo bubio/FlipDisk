@@ -10,6 +10,7 @@ import 'services/window_state.dart';
 import 'ui/browser/library_browser_view.dart';
 import 'ui/common/mac_controls.dart';
 import 'ui/dialogs/bulk_import_dialog.dart';
+import 'ui/dialogs/export_dialog.dart';
 import 'ui/dialogs/game_dialog.dart';
 import 'ui/settings/settings_dialog.dart';
 
@@ -100,6 +101,14 @@ class _LibraryViewState extends State<_LibraryView> {
     setState(() => _searchQuery = value);
   }
 
+  Future<void> _exportSelection() {
+    return showExportDialog(
+      context: context,
+      model: widget.model,
+      games: widget.model.selectedGames,
+    );
+  }
+
   Future<void> _handleDrop(DropDoneDetails details) async {
     for (final file in details.files) {
       final path = file.path;
@@ -146,6 +155,11 @@ class _LibraryViewState extends State<_LibraryView> {
               onChanged: _handleSearchChanged,
             ),
             actions: [
+              MacIconButton(
+                icon: CupertinoIcons.share,
+                semanticLabel: strings.exportGames,
+                onPressed: _exportSelection,
+              ),
               MacIconButton(
                 icon: CupertinoIcons.settings,
                 semanticLabel: strings.settingsSemantic,
