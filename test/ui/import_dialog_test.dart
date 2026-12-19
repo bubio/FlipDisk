@@ -299,6 +299,57 @@ void main() {
     });
   });
 
+  testWidgets('既に登録されているパッケージは失敗として表示し、重複登録しない', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final packageFile = File('${tempDir.path}/already.zip');
+    await tester.runAsync(() => packageFile.writeAsBytes([1, 2, 3]));
+    await tester.runAsync(
+      () => model.addGame(
+        title: '既登録',
+        romPath: packageFile.path,
+        emulatorId: other.id,
+      ),
+    );
+
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: Builder(
+          builder: (context) => CupertinoPageScaffold(
+            child: Center(
+              child: CupertinoButton(
+                onPressed: () => showImportDialog(
+                  context: context,
+                  model: model,
+                  packagePaths: [packageFile.path],
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pump();
+
+    await tester.tap(find.widgetWithText(MacButton, 'インポート'));
+    await tester.pump();
+
+    await _waitFor(
+      tester,
+      () => find.textContaining('0 件をインポートしました').evaluate().isNotEmpty,
+    );
+
+    expect(find.text('0 件をインポートしました（1 件は失敗）'), findsOneWidget);
+    expect(find.text('already.zip: 既に登録されています'), findsOneWidget);
+    expect(model.games, hasLength(1));
+    expect(model.games.single.title, '既登録');
+  });
+
   testWidgets('エミュレータが未登録の場合はインポートできない', (tester) async {
     tester.view.physicalSize = const Size(1400, 1000);
     tester.view.devicePixelRatio = 1.0;

@@ -214,6 +214,113 @@ void main() {
     expect(reloaded.games, hasLength(3));
   });
 
+  test('同じ romPath のゲームはエミュレーターが違っても重複登録できない', () async {
+    final xm8 = await model.addEmulator(
+      name: 'XM8',
+      executable: '/bin/echo',
+      arguments: '{rom}',
+    );
+    final m88 = await model.addEmulator(
+      name: 'M88',
+      executable: '/bin/echo',
+      arguments: '{rom}',
+    );
+    final romPath = '${tempDir.path}/Ys.d88';
+    final existing = await model.addGame(
+      title: 'Ys',
+      romPath: romPath,
+      emulatorId: xm8.id,
+    );
+
+    await expectLater(
+      model.addGame(title: 'Ys (M88)', romPath: romPath, emulatorId: m88.id),
+      throwsA(
+        isA<DuplicateRomPathException>().having(
+          (e) => e.existing.id,
+          'existing.id',
+          existing.id,
+        ),
+      ),
+    );
+    // 表記揺れ（`./` を含むパス）も同じファイルとして重複扱い。
+    await expectLater(
+      model.addGame(
+        title: 'Ys (variant)',
+        romPath: '${tempDir.path}/./Ys.d88',
+        emulatorId: m88.id,
+      ),
+      throwsA(isA<DuplicateRomPathException>()),
+    );
+    expect(model.games, hasLength(1));
+  });
+
+  test('updateGame: 他のゲームと同じ romPath には変更できないが、自分のパスは維持できる', () async {
+    final emulator = await model.addEmulator(
+      name: 'TestEcho',
+      executable: '/bin/echo',
+      arguments: '{rom}',
+    );
+    final a = await model.addGame(
+      title: 'A',
+      romPath: '${tempDir.path}/a.d88',
+      emulatorId: emulator.id,
+    );
+    final b = await model.addGame(
+      title: 'B',
+      romPath: '${tempDir.path}/b.d88',
+      emulatorId: emulator.id,
+    );
+
+    b.romPath = a.romPath;
+    await expectLater(
+      model.updateGame(b),
+      throwsA(isA<DuplicateRomPathException>()),
+    );
+
+    b.romPath = '${tempDir.path}/b.d88';
+    b.title = 'B2';
+    await model.updateGame(b);
+    expect(model.games.firstWhere((g) => g.id == b.id).title, 'B2');
+  });
+
+  test('addGames: 表記揺れの romPath も既登録としてスキップする', () async {
+    final emulator = await model.addEmulator(
+      name: 'TestEcho',
+      executable: '/bin/echo',
+      arguments: '{rom}',
+    );
+    await model.addGame(
+      title: '既存',
+      romPath: '${tempDir.path}/existing.d88',
+      emulatorId: emulator.id,
+    );
+
+    final result = await model.addGames(
+      emulatorId: emulator.id,
+      entries: [
+        (
+          title: '重複',
+          romPath: '${tempDir.path}/./existing.d88',
+          params: <String, String>{},
+        ),
+        (
+          title: '新規',
+          romPath: '${tempDir.path}/new.d88',
+          params: <String, String>{},
+        ),
+        (
+          title: 'バッチ内重複',
+          romPath: '${tempDir.path}/new.d88',
+          params: <String, String>{},
+        ),
+      ],
+    );
+
+    expect(result.added, 1);
+    expect(result.skipped, 2);
+    expect(model.games, hasLength(2));
+  });
+
   test('addGames: 追加が 0 件なら保存されない（library.json は更新されない）', () async {
     final emulator = await model.addEmulator(
       name: 'TestEcho',

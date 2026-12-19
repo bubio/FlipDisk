@@ -105,6 +105,18 @@ class _ImportDialogState extends State<_ImportDialog> {
     final succeeded = <String>[];
     final failures = <_ImportFailure>[];
     for (final packagePath in widget.packagePaths) {
+      if (widget.model.findGameByRomPath(packagePath) != null) {
+        failures.add(
+          _ImportFailure(
+            packagePath,
+            PackageImportFailureReason.alreadyRegistered,
+            null,
+          ),
+        );
+        if (!mounted) return;
+        setState(() => _progress++);
+        continue;
+      }
       String? coverImage;
       try {
         final package = await readGamePackage(packagePath);
@@ -128,6 +140,18 @@ class _ImportDialogState extends State<_ImportDialog> {
           coverImage: coverImage,
         );
         succeeded.add(package.metadata.title);
+      } on DuplicateRomPathException {
+        await discardPackageCover(
+          coverImage: coverImage,
+          coversDirectory: widget.model.paths.coversDir,
+        );
+        failures.add(
+          _ImportFailure(
+            packagePath,
+            PackageImportFailureReason.alreadyRegistered,
+            null,
+          ),
+        );
       } on PackageImportException catch (error) {
         await discardPackageCover(
           coverImage: coverImage,
@@ -346,6 +370,8 @@ String _failureReason(AppStrings strings, PackageImportFailureReason reason) {
     PackageImportFailureReason.invalidD88 => strings.importFailureInvalidD88,
     PackageImportFailureReason.outputWriteFailed =>
       strings.importFailureWriteFailed,
+    PackageImportFailureReason.alreadyRegistered =>
+      strings.importFailureAlreadyRegistered,
   };
 }
 

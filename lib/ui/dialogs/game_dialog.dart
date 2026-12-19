@@ -95,6 +95,9 @@ class _GameDialogState extends State<_GameDialog> {
   String? _emulatorId;
   String? _pendingCoverPath;
 
+  /// 同じ ROM Path が既に登録されているときの、その既存ゲームのタイトル。
+  String? _duplicateGameTitle;
+
   late final Map<String, String> _workingParams;
   late final Set<String> _userEditedParamKeys;
   List<D88Bank>? _d88Banks;
@@ -212,7 +215,10 @@ class _GameDialogState extends State<_GameDialog> {
   Future<void> _pickRomPath() async {
     final file = await openFile();
     if (file != null) {
-      setState(() => _romPathController.text = file.path);
+      setState(() {
+        _romPathController.text = file.path;
+        _duplicateGameTitle = null;
+      });
       unawaited(_refreshD88Banks(file.path));
     }
   }
@@ -249,31 +255,46 @@ class _GameDialogState extends State<_GameDialog> {
     final releaseMonth = int.tryParse(_releaseMonthController.text.trim());
 
     final existing = widget.existingGame;
+    final duplicate = widget.model.findGameByRomPath(
+      romPath,
+      excludingGameId: existing?.id,
+    );
+    if (duplicate != null) {
+      setState(() => _duplicateGameTitle = duplicate.title);
+      return;
+    }
     Game game;
-    if (existing == null) {
-      game = await widget.model.addGame(
-        title: title,
-        romPath: romPath,
-        emulatorId: emulatorId,
-        params: _workingParams,
-        publisher: publisher,
-        genre: genre,
-        releaseYear: releaseYear,
-        releaseMonth: releaseMonth,
-        overview: overview,
-      );
-    } else {
-      existing.title = title;
-      existing.romPath = romPath;
-      existing.emulatorId = emulatorId;
-      existing.params = _workingParams;
-      existing.publisher = publisher;
-      existing.genre = genre;
-      existing.releaseYear = releaseYear;
-      existing.releaseMonth = releaseMonth;
-      existing.overview = overview;
-      await widget.model.updateGame(existing);
-      game = existing;
+    try {
+      if (existing == null) {
+        game = await widget.model.addGame(
+          title: title,
+          romPath: romPath,
+          emulatorId: emulatorId,
+          params: _workingParams,
+          publisher: publisher,
+          genre: genre,
+          releaseYear: releaseYear,
+          releaseMonth: releaseMonth,
+          overview: overview,
+        );
+      } else {
+        existing.title = title;
+        existing.romPath = romPath;
+        existing.emulatorId = emulatorId;
+        existing.params = _workingParams;
+        existing.publisher = publisher;
+        existing.genre = genre;
+        existing.releaseYear = releaseYear;
+        existing.releaseMonth = releaseMonth;
+        existing.overview = overview;
+        await widget.model.updateGame(existing);
+        game = existing;
+      }
+    } on DuplicateRomPathException catch (error) {
+      if (mounted) {
+        setState(() => _duplicateGameTitle = error.existing.title);
+      }
+      return;
     }
 
     final pendingCover = _pendingCoverPath;
@@ -323,7 +344,12 @@ class _GameDialogState extends State<_GameDialog> {
                   key: const Key('gameRomPathField'),
                   label: strings.romPathField,
                   controller: _romPathController,
-                  onChanged: (value) => _refreshD88Banks(value.trim()),
+                  onChanged: (value) {
+                    if (_duplicateGameTitle != null) {
+                      setState(() => _duplicateGameTitle = null);
+                    }
+                    _refreshD88Banks(value.trim());
+                  },
                 ),
               ),
               const SizedBox(width: 6),
@@ -334,6 +360,19 @@ class _GameDialogState extends State<_GameDialog> {
               ),
             ],
           ),
+          if (_duplicateGameTitle case final title?) ...[
+            const SizedBox(height: 4),
+            Text(
+              strings.duplicateRomPathError(title),
+              key: const Key('gameDuplicateRomPathError'),
+              style: macCaptionStyle(context).copyWith(
+                color: CupertinoDynamicColor.resolve(
+                  CupertinoColors.systemRed,
+                  context,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           MacPopupButton<String>(
             key: const Key('gameEmulatorDropdown'),
