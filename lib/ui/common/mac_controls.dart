@@ -166,12 +166,17 @@ class _MacSearchFieldState extends State<MacSearchField> {
           placeholder: widget.placeholder ?? AppStrings.of(context).searchHint,
           style: macBodyStyle(context).copyWith(fontSize: 12),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-          prefix: const Padding(
-            padding: EdgeInsets.only(left: 6, right: 4),
+          // Icon は CupertinoDynamicColor を自動で解決しないため、ここで
+          // 明示的に解決する（しないとダークモードでも暗い色のままになる）。
+          prefix: Padding(
+            padding: const EdgeInsets.only(left: 6, right: 4),
             child: Icon(
               CupertinoIcons.search,
               size: 12,
-              color: CupertinoColors.secondaryLabel,
+              color: CupertinoDynamicColor.resolve(
+                CupertinoColors.secondaryLabel,
+                context,
+              ),
             ),
           ),
           suffix: empty
@@ -179,12 +184,15 @@ class _MacSearchFieldState extends State<MacSearchField> {
               : GestureDetector(
                   onTap: _clear,
                   behavior: HitTestBehavior.opaque,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 5),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
                     child: Icon(
                       CupertinoIcons.clear_circled_solid,
                       size: 13,
-                      color: CupertinoColors.tertiaryLabel,
+                      color: CupertinoDynamicColor.resolve(
+                        CupertinoColors.secondaryLabel,
+                        context,
+                      ),
                     ),
                   ),
                 ),
