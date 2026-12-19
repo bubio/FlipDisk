@@ -26,6 +26,7 @@ class GameListView extends StatefulWidget {
     required this.onLaunch,
     required this.onSort,
     required this.onContextMenu,
+    this.scrollController,
   });
 
   final List<Game> games;
@@ -43,12 +44,16 @@ class GameListView extends StatefulWidget {
   final ValueChanged<GameSortKey> onSort;
   final void Function(Game game, Offset globalPosition) onContextMenu;
 
+  /// 親からスクロールを操作したいとき（Page Up/Down）に渡す。省略時は内部で持つ。
+  final ScrollController? scrollController;
+
   @override
   State<GameListView> createState() => _GameListViewState();
 }
 
 class _GameListViewState extends State<GameListView> {
-  final ScrollController _controller = ScrollController();
+  final ScrollController _ownController = ScrollController();
+  ScrollController get _controller => widget.scrollController ?? _ownController;
 
   @override
   void initState() {
@@ -79,7 +84,7 @@ class _GameListViewState extends State<GameListView> {
 
   @override
   void dispose() {
-    _controller.dispose();
+    _ownController.dispose();
     super.dispose();
   }
 
@@ -95,18 +100,23 @@ class _GameListViewState extends State<GameListView> {
       final viewBottom = viewTop + position.viewportDimension;
       // 選択行が端に張り付かないよう、前後 3 行ぶんの余白を残す。
       const margin = gameListRowHeight * 3;
+      double? target;
       if (top - margin < viewTop) {
-        _controller.animateTo(
-          (top - margin).clamp(0.0, position.maxScrollExtent),
-          duration: const Duration(milliseconds: 140),
-          curve: Curves.easeOut,
-        );
+        target = top - margin;
       } else if (bottom + margin > viewBottom) {
+        target = bottom + margin - position.viewportDimension;
+      }
+      if (target == null) return;
+      target = target.clamp(0.0, position.maxScrollExtent);
+      // 1 行ずつの移動（矢印キー・キーリピート）はアニメーションさせず即座に
+      // 追従する。アニメーションだと連続入力のたびに目標が追いかけ直しになり、
+      // カーソルが画面外へ逃げて遅れて見える。大きく飛ぶとき（Home/End・
+      // フローの大きなめくり）だけ滑らかにスクロールする。
+      if ((target - position.pixels).abs() <= gameListRowHeight * 3) {
+        _controller.jumpTo(target);
+      } else {
         _controller.animateTo(
-          (bottom + margin - position.viewportDimension).clamp(
-            0.0,
-            position.maxScrollExtent,
-          ),
+          target,
           duration: const Duration(milliseconds: 140),
           curve: Curves.easeOut,
         );

@@ -321,6 +321,16 @@ class LibraryModel extends ChangeNotifier {
     await _persist();
   }
 
+  /// 一括編集で書き換えた [games]（ライブラリ内の同じインスタンス）を、
+  /// 1 回の保存でまとめて反映する。ROM パスは変えないので重複検査はしない。
+  Future<void> updateGames(Iterable<Game> games) async {
+    for (final game in games) {
+      final index = _data.games.indexWhere((g) => g.id == game.id);
+      if (index != -1) _data.games[index] = game;
+    }
+    await _persist();
+  }
+
   Future<void> deleteGame(String id) async {
     final index = _data.games.indexWhere((g) => g.id == id);
     if (index == -1) return;

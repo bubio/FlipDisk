@@ -67,6 +67,110 @@ Future<bool> confirmAndDeleteGame(
   return false;
 }
 
+/// 一覧で選択中の [games] を、確認ダイアログのあとでまとめて削除する
+/// （Delete キー用）。1 件のときは [confirmAndDeleteGame] と同じ文言を使う。
+Future<bool> confirmAndDeleteGames(
+  BuildContext context,
+  LibraryModel model,
+  List<Game> games,
+) async {
+  if (games.isEmpty) return false;
+  if (games.length == 1) return confirmAndDeleteGame(context, model, games[0]);
+  final strings = AppStrings.of(context);
+  final confirmed = await showCupertinoDialog<bool>(
+    context: context,
+    builder: (context) => CupertinoAlertDialog(
+      title: Text(strings.deleteGameTitle),
+      content: Text(strings.deleteGamesMessage(games.length)),
+      actions: [
+        CupertinoDialogAction(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(strings.cancel),
+        ),
+        CupertinoDialogAction(
+          isDestructiveAction: true,
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(strings.delete),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return false;
+  await showMacDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) =>
+        _DeleteProgressDialog(model: model, games: List<Game>.of(games)),
+  );
+  return true;
+}
+
+/// 複数削除の進捗ダイアログ。1 件ずつ削除し、キャンセルされたら
+/// 次の 1 件に取りかかる前に止める（削除済みのものは戻らない）。
+class _DeleteProgressDialog extends StatefulWidget {
+  const _DeleteProgressDialog({required this.model, required this.games});
+
+  final LibraryModel model;
+  final List<Game> games;
+
+  @override
+  State<_DeleteProgressDialog> createState() => _DeleteProgressDialogState();
+}
+
+class _DeleteProgressDialogState extends State<_DeleteProgressDialog> {
+  int _done = 0;
+  bool _cancelled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_run());
+    });
+  }
+
+  Future<void> _run() async {
+    for (final game in widget.games) {
+      if (_cancelled) break;
+      await widget.model.deleteGame(game.id);
+      if (!mounted) return;
+      setState(() => _done++);
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
+    final total = widget.games.length;
+    return MacDialog(
+      title: strings.deletingGames,
+      width: 420,
+      actions: [
+        const Spacer(),
+        MacButton(
+          label: strings.cancel,
+          onPressed: _cancelled
+              ? null
+              : () => setState(() => _cancelled = true),
+        ),
+      ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          MacProgressBar(value: total == 0 ? null : _done / total),
+          const SizedBox(height: 6),
+          Text(
+            strings.exportProgress(_done, total),
+            style: macCaptionStyle(context),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _GameDialog extends StatefulWidget {
   const _GameDialog({
     required this.model,

@@ -10,6 +10,7 @@ import '../../services/search.dart';
 import '../common/mac_controls.dart';
 import '../common/mac_menu.dart';
 import '../detail/game_detail_view.dart';
+import '../dialogs/bulk_edit_dialog.dart';
 import '../dialogs/error_dialog.dart';
 import '../dialogs/export_dialog.dart';
 import '../dialogs/game_dialog.dart';
@@ -40,6 +41,7 @@ class LibraryBrowserView extends StatefulWidget {
 
 class _LibraryBrowserViewState extends State<LibraryBrowserView> {
   final FocusNode _focusNode = FocusNode();
+  final ScrollController _listScroll = ScrollController();
 
   /// 左ペイン（ソース一覧）の幅。境界のドラッグで変える（初期値＝最小値）。
   /// 最大はメイン領域の半分まで。
@@ -64,6 +66,7 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
   @override
   void dispose() {
     _focusNode.dispose();
+    _listScroll.dispose();
     super.dispose();
   }
 
@@ -176,6 +179,12 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
         model: widget.model,
         games: widget.model.selectedGames,
       );
+    } else if (selected == 'edit' && widget.model.selectedGames.length > 1) {
+      await showBulkEditDialog(
+        context: context,
+        model: widget.model,
+        games: widget.model.selectedGames,
+      );
     } else if (selected == 'edit') {
       await showGameDialog(
         context: context,
@@ -183,12 +192,30 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
         existingGame: game,
       );
     } else if (selected == 'delete') {
-      await confirmAndDeleteGame(context, widget.model, game);
+      final targets = widget.model.selectedGames;
+      if (targets.length > 1) {
+        await confirmAndDeleteGames(context, widget.model, targets);
+      } else {
+        await confirmAndDeleteGame(context, widget.model, game);
+      }
     }
   }
 
   void _appendToSearch(String character) {
     widget.onSearchChanged(widget.searchQuery + character);
+  }
+
+  /// 一覧で選択中のゲーム（複数選択含む）を確認のうえ削除する。
+  Future<void> _deleteSelected() async {
+    final games = _games;
+    final index = _activeIndex(games);
+    if (index < 0) return;
+    final visibleIds = games.map((game) => game.id).toSet();
+    var targets = widget.model.selectedGames
+        .where((game) => visibleIds.contains(game.id))
+        .toList();
+    if (targets.isEmpty) targets = [games[index]];
+    await confirmAndDeleteGames(context, widget.model, targets);
   }
 
   void _backspaceSearch() {
@@ -199,7 +226,12 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    // キーリピート（長押し）も受け付ける。起動・削除のように 1 回だけ実行
+    // したい操作は、リピートでは何もしない。
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final isRepeat = event is KeyRepeatEvent;
     final keyboard = HardwareKeyboard.instance;
     final primaryModifier = keyboard.isMetaPressed || keyboard.isControlPressed;
     final extend = keyboard.isShiftPressed;
@@ -222,9 +254,15 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
       case LogicalKeyboardKey.end:
         _moveSelectionTo(_games.length - 1, extend: extend);
         return KeyEventResult.handled;
+      case LogicalKeyboardKey.pageUp:
+        _scrollListByPage(-1);
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.pageDown:
+        _scrollListByPage(1);
+        return KeyEventResult.handled;
       case LogicalKeyboardKey.enter:
       case LogicalKeyboardKey.numpadEnter:
-        _launchSelected();
+        if (!isRepeat) _launchSelected();
         return KeyEventResult.handled;
       case LogicalKeyboardKey.escape:
         if (widget.searchQuery.isNotEmpty) {
@@ -232,8 +270,17 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
+      case LogicalKeyboardKey.delete:
+        if (!isRepeat) _deleteSelected();
+        return KeyEventResult.handled;
       case LogicalKeyboardKey.backspace:
-        _backspaceSearch();
+        // 検索語があるときは 1 文字消す。空のときは Delete と同じく削除。
+        // （macOS の「delete」キーは backspace として届く）
+        if (widget.searchQuery.isEmpty) {
+          if (!isRepeat) _deleteSelected();
+        } else {
+          _backspaceSearch();
+        }
         return KeyEventResult.handled;
     }
     final character = event.character;
@@ -242,6 +289,19 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
+  }
+
+  /// Page Up / Page Down。選択（カーソル）は動かさず、一覧を 1 ページ分
+  /// （1 行重ねる）スクロールするだけ。
+  void _scrollListByPage(int direction) {
+    if (!_listScroll.hasClients) return;
+    final position = _listScroll.position;
+    final page = position.viewportDimension - gameListRowHeight;
+    final target = (position.pixels + direction * page).clamp(
+      0.0,
+      position.maxScrollExtent,
+    );
+    _listScroll.jumpTo(target);
   }
 
   void _moveSelection(int delta, {bool extend = false}) {
@@ -412,6 +472,7 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
             SizedBox(
               height: listHeight,
               child: GameListView(
+                scrollController: _listScroll,
                 games: games,
                 selectedGameIds: selectedGameIds,
                 activeGameId: activeGameId,

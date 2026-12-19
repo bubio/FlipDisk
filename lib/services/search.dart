@@ -4,18 +4,77 @@ import '../models/library_data.dart';
 const _katakanaStart = 0x30A1;
 const _katakanaEnd = 0x30F6;
 const _katakanaToHiraganaOffset = 0x60;
+const _combiningDakuten = 0x3099;
+const _combiningHandakuten = 0x309A;
 
-/// 小文字化 + カタカナ→ひらがな変換による正規化（仕様書 §4.3）。
+/// 半角カタカナ U+FF66〜U+FF9D に対応する全角カタカナ。
+const _halfwidthKatakana =
+    'ヲァィゥェォャュョッーアイウエオカキクケコサシスセソタチツテトナニヌネノ'
+    'ハヒフヘホマミムメモヤユヨラリルレロワン';
+
+/// 濁点を付けると +1 になるひらがな（う→ゔ は別扱い）。
+const _voicable = 'かきくけこさしすせそたちつてとはひふへほ';
+
+/// 半濁点を付けると +2 になるひらがな。
+const _semiVoicable = 'はひふへほ';
+
+/// 検索・並び替え用の正規化（仕様書 §4.3）。
+///
+/// - 小文字化
+/// - 全角英数記号→半角、全角スペース→半角
+/// - 半角カタカナ→全角カタカナ（ﾀﾞ のような濁点付きも）
+/// - カタカナ→ひらがな
+/// - 濁点・半濁点が分離している文字（NFD。macOS のファイル名に多い
+///   `カ` + U+3099）を合成済みの文字（`ガ`）へそろえる
 String normalize(String input) {
-  final buffer = StringBuffer();
-  for (final rune in input.toLowerCase().runes) {
-    if (rune >= _katakanaStart && rune <= _katakanaEnd) {
-      buffer.writeCharCode(rune - _katakanaToHiraganaOffset);
+  // 1 段目: 文字幅の統一と、半角カタカナの濁点を結合文字へ展開する。
+  final expanded = <int>[];
+  for (final rune in input.runes) {
+    if (rune >= 0xFF01 && rune <= 0xFF5E) {
+      expanded.add(rune - 0xFEE0);
+    } else if (rune == 0x3000) {
+      expanded.add(0x20);
+    } else if (rune >= 0xFF66 && rune <= 0xFF9D) {
+      expanded.add(_halfwidthKatakana.codeUnitAt(rune - 0xFF66));
+    } else if (rune == 0xFF9E) {
+      expanded.add(_combiningDakuten);
+    } else if (rune == 0xFF9F) {
+      expanded.add(_combiningHandakuten);
     } else {
-      buffer.writeCharCode(rune);
+      expanded.add(rune);
     }
   }
-  return buffer.toString();
+  // 2 段目: 小文字化し、カタカナをひらがなへ。結合濁点は直前の文字へ合成する。
+  final out = <int>[];
+  for (final rune in String.fromCharCodes(expanded).toLowerCase().runes) {
+    if ((rune == _combiningDakuten || rune == _combiningHandakuten) &&
+        out.isNotEmpty) {
+      final composed = _compose(out.last, rune);
+      if (composed != null) {
+        out[out.length - 1] = composed;
+        continue;
+      }
+    }
+    if (rune >= _katakanaStart && rune <= _katakanaEnd) {
+      out.add(rune - _katakanaToHiraganaOffset);
+    } else {
+      out.add(rune);
+    }
+  }
+  return String.fromCharCodes(out);
+}
+
+/// ひらがな [base] に結合濁点 / 半濁点 [mark] を付けた合成済み文字
+/// （合成できなければ null）。
+int? _compose(int base, int mark) {
+  final char = String.fromCharCode(base);
+  if (mark == _combiningDakuten) {
+    if (_voicable.contains(char)) return base + 1;
+    if (char == 'う') return 0x3094; // ゔ
+  } else if (_semiVoicable.contains(char)) {
+    return base + 2;
+  }
+  return null;
 }
 
 /// 正規化した [title] が正規化した [query] を部分一致で含むか。

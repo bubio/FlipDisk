@@ -294,6 +294,24 @@ void main() {
     expect(find.text('3 本中 3 本を選択'), findsOneWidget);
   });
 
+  testWidgets('矢印キーの長押し（リピート）で選択が動き、Page Up/Down では選択が変わらない', (tester) async {
+    await pumpBrowser(tester);
+
+    await tester.tap(rowOf(dragon));
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(model.selectedGameId, ys.id);
+
+    // Page Up/Down は選択（カーソル）を動かさない。
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    await tester.pumpAndSettle();
+    expect(model.selectedGameId, ys.id);
+  });
+
   testWidgets('Cmd/Ctrl+A で表示中のゲームをすべて選択する', (tester) async {
     await pumpBrowser(tester);
 
