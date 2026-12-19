@@ -52,6 +52,22 @@ Future<List<D88Bank>?> readD88Banks(String path) async {
   }
 }
 
+/// メモリ上の D88 バイト列を走査し、バンク数とバンク名を取得する。
+/// パッケージのインポート時に、展開する前に D88 として読めるか確認するために使う。
+List<D88Bank>? readD88BanksFromBytes(Uint8List bytes) {
+  final banks = <D88Bank>[];
+  var offset = 0;
+  while (offset + _headerSize <= bytes.length) {
+    final nameBytes = bytes.sublist(offset, offset + _nameFieldSize);
+    final size = ByteData.sublistView(bytes)
+        .getUint32(offset + _sizeFieldOffset, Endian.little);
+    if (size < _headerSize || offset + size > bytes.length) break;
+    banks.add(D88Bank(number: banks.length, name: _decodeDiskName(nameBytes)));
+    offset += size;
+  }
+  return banks.isEmpty ? null : banks;
+}
+
 /// D88 のディスク名（Shift_JIS）をデコードする（→ §3 注意点 11）。
 /// ASCII はそのまま、半角カナ（0xA1–0xDF）は U+FF61–FF9F へ変換し、
 /// それ以外（2 バイト文字の先行バイトも含む）は `?` に置換する。

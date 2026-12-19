@@ -224,6 +224,7 @@ class LibraryModel extends ChangeNotifier {
     int? releaseYear,
     int? releaseMonth,
     String? overview,
+    String? coverImage,
   }) async {
     final game = Game(
       id: _uuid.v4(),
@@ -236,6 +237,7 @@ class LibraryModel extends ChangeNotifier {
       releaseYear: releaseYear,
       releaseMonth: releaseMonth,
       overview: overview,
+      coverImage: coverImage,
     );
     _data.games.add(game);
     await _persist();
