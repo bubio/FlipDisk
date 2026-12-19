@@ -101,6 +101,9 @@ class AppStrings {
   String get deleteGameTitle => isJapanese ? 'ゲームを削除' : 'Delete Game';
   String deleteGameMessage(String title) =>
       isJapanese ? '「$title」を削除しますか？' : 'Delete "$title"?';
+  String get deletingGames => isJapanese ? '削除中…' : 'Deleting…';
+  String deleteGamesMessage(int count) =>
+      isJapanese ? '$count 件のゲームを削除しますか？' : 'Delete $count games?';
 
   // ゲーム登録・編集
   String get addGameTitle => isJapanese ? 'ゲームを追加' : 'Add Game';

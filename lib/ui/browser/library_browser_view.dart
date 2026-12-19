@@ -191,6 +191,19 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
     widget.onSearchChanged(widget.searchQuery + character);
   }
 
+  /// 一覧で選択中のゲーム（複数選択含む）を確認のうえ削除する。
+  Future<void> _deleteSelected() async {
+    final games = _games;
+    final index = _activeIndex(games);
+    if (index < 0) return;
+    final visibleIds = games.map((game) => game.id).toSet();
+    var targets = widget.model.selectedGames
+        .where((game) => visibleIds.contains(game.id))
+        .toList();
+    if (targets.isEmpty) targets = [games[index]];
+    await confirmAndDeleteGames(context, widget.model, targets);
+  }
+
   void _backspaceSearch() {
     if (widget.searchQuery.isEmpty) return;
     widget.onSearchChanged(
@@ -232,8 +245,17 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
+      case LogicalKeyboardKey.delete:
+        _deleteSelected();
+        return KeyEventResult.handled;
       case LogicalKeyboardKey.backspace:
-        _backspaceSearch();
+        // 検索語があるときは 1 文字消す。空のときは Delete と同じく削除。
+        // （macOS の「delete」キーは backspace として届く）
+        if (widget.searchQuery.isEmpty) {
+          _deleteSelected();
+        } else {
+          _backspaceSearch();
+        }
         return KeyEventResult.handled;
     }
     final character = event.character;
