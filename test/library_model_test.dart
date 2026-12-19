@@ -108,6 +108,50 @@ void main() {
     expect(await coverFile.exists(), isFalse);
   });
 
+  test('ゲーム削除時に登録元の ZIP パッケージは削除せず、カバーだけ削除する', () async {
+    final emulator = await model.addEmulator(
+      name: 'TestEcho',
+      executable: '/bin/echo',
+      arguments: '{rom}',
+    );
+    final zipFile = File('${tempDir.path}/Imported Game.zip');
+    await zipFile.writeAsBytes([1, 2, 3]);
+    final coverFile = File('${paths.coversDir.path}/imported_cover.png');
+    await coverFile.writeAsBytes([4, 5, 6]);
+    final game = await model.addGame(
+      title: 'Imported',
+      romPath: zipFile.path,
+      emulatorId: emulator.id,
+      coverImage: 'imported_cover.png',
+    );
+
+    await model.deleteGame(game.id);
+
+    expect(model.games, isEmpty);
+    expect(await zipFile.exists(), isTrue);
+    expect(await coverFile.exists(), isFalse);
+  });
+
+  test('ゲーム削除時に元の ROM ファイルは削除しない', () async {
+    final emulator = await model.addEmulator(
+      name: 'TestEcho',
+      executable: '/bin/echo',
+      arguments: '{rom}',
+    );
+    final romFile = File('${tempDir.path}/UserGame.d88');
+    await romFile.writeAsBytes([1, 2, 3]);
+    final game = await model.addGame(
+      title: 'UserGame',
+      romPath: romFile.path,
+      emulatorId: emulator.id,
+    );
+
+    await model.deleteGame(game.id);
+
+    expect(model.games, isEmpty);
+    expect(await romFile.exists(), isTrue);
+  });
+
   test('launchGame 成功時に lastPlayedAt が更新され保存される', () async {
     final emulator = await model.addEmulator(
       name: 'TestEcho',

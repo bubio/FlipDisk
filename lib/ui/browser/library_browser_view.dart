@@ -11,6 +11,7 @@ import '../common/mac_controls.dart';
 import '../common/mac_menu.dart';
 import '../detail/game_detail_view.dart';
 import '../dialogs/error_dialog.dart';
+import '../dialogs/export_dialog.dart';
 import '../dialogs/game_dialog.dart';
 import '../shelf/case_flow_view.dart';
 import 'game_list.dart';
@@ -19,7 +20,8 @@ import 'source_list.dart';
 /// メイン画面の 3 部構成（仕様書 §5.1）。
 ///
 /// 左にソース一覧（すべて / エミュレータ別）、上に Cover Flow、下にゲーム一覧を
-/// 置く。フローと一覧は同じ選択を共有し、どちらの操作でも互いに追従する。
+/// 置く。一覧では複数選択でき、フローは最後に選んだ（アクティブな）ゲームを
+/// 中央に表示する。フローのめくりや矢印キーの移動は単一選択に戻す。
 class LibraryBrowserView extends StatefulWidget {
   const LibraryBrowserView({
     super.key,
@@ -92,9 +94,9 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
     return games;
   }
 
-  /// 選択中のゲームが絞り込み結果に無い場合は先頭を選択扱いにする
-  /// （前回選択が戻ってきたときはそれを維持する。仕様書 §5.1）。
-  int _selectedIndex(List<Game> games) {
+  /// フロー中央に表示するゲームの位置。選択中のゲームが絞り込み結果に無い
+  /// 場合は先頭を仮の位置にする（仕様書 §5.1）。
+  int _activeIndex(List<Game> games) {
     if (games.isEmpty) return -1;
     final index = games.indexWhere(
       (game) => game.id == widget.model.selectedGameId,
@@ -105,9 +107,7 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
   Future<void> _selectIndex(int index) async {
     final games = _games;
     if (index < 0 || index >= games.length) return;
-    final game = games[index];
-    if (game.id == widget.model.selectedGameId) return;
-    await widget.model.setSelectedGameId(game.id);
+    await widget.model.setSelectedGameId(games[index].id);
   }
 
   Future<void> _launch(Game game) async {
@@ -119,7 +119,7 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
 
   Future<void> _launchSelected() async {
     final games = _games;
-    final index = _selectedIndex(games);
+    final index = _activeIndex(games);
     if (index < 0) return;
     await _launch(games[index]);
   }
@@ -142,6 +142,12 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
   }
 
   Future<void> _showContextMenu(Game game, Offset globalPosition) async {
+    // 選択されていないゲームを右クリックしたときは、そのゲームだけを選ぶ。
+    // 複数選択中の行を右クリックしたときは選択を保つ。
+    if (!widget.model.isGameSelected(game.id)) {
+      await widget.model.setSelectedGameId(game.id);
+    }
+    if (!mounted) return;
     final strings = AppStrings.of(context);
     final selected = await showMacMenu<String>(
       context: context,
@@ -150,6 +156,7 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
       items: [
         MacMenuItem(value: 'detail', label: strings.details),
         MacMenuItem(value: 'reveal', label: strings.revealInFileManager),
+        MacMenuItem(value: 'export', label: strings.exportMenuLabel),
         MacMenuItem(value: 'edit', label: strings.edit),
         MacMenuItem(
           value: 'delete',
@@ -163,6 +170,12 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
       await _openDetail(game);
     } else if (selected == 'reveal') {
       await _revealInFileManager(game);
+    } else if (selected == 'export') {
+      await showExportDialog(
+        context: context,
+        model: widget.model,
+        games: widget.model.selectedGames,
+      );
     } else if (selected == 'edit') {
       await showGameDialog(
         context: context,
@@ -187,20 +200,27 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final keyboard = HardwareKeyboard.instance;
+    final primaryModifier = keyboard.isMetaPressed || keyboard.isControlPressed;
+    final extend = keyboard.isShiftPressed;
+    if (primaryModifier && event.logicalKey == LogicalKeyboardKey.keyA) {
+      widget.model.selectAllGames(_games);
+      return KeyEventResult.handled;
+    }
     switch (event.logicalKey) {
       case LogicalKeyboardKey.arrowLeft:
       case LogicalKeyboardKey.arrowUp:
-        _moveSelection(-1);
+        _moveSelection(-1, extend: extend);
         return KeyEventResult.handled;
       case LogicalKeyboardKey.arrowRight:
       case LogicalKeyboardKey.arrowDown:
-        _moveSelection(1);
+        _moveSelection(1, extend: extend);
         return KeyEventResult.handled;
       case LogicalKeyboardKey.home:
-        _selectIndex(0);
+        _moveSelectionTo(0, extend: extend);
         return KeyEventResult.handled;
       case LogicalKeyboardKey.end:
-        _selectIndex(_games.length - 1);
+        _moveSelectionTo(_games.length - 1, extend: extend);
         return KeyEventResult.handled;
       case LogicalKeyboardKey.enter:
       case LogicalKeyboardKey.numpadEnter:
@@ -217,21 +237,31 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
         return KeyEventResult.handled;
     }
     final character = event.character;
-    if (character != null &&
-        character.isNotEmpty &&
-        !HardwareKeyboard.instance.isControlPressed &&
-        !HardwareKeyboard.instance.isMetaPressed) {
+    if (character != null && character.isNotEmpty && !primaryModifier) {
       _appendToSearch(character);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
   }
 
-  void _moveSelection(int delta) {
+  void _moveSelection(int delta, {bool extend = false}) {
     final games = _games;
     if (games.isEmpty) return;
-    final index = _selectedIndex(games);
-    _selectIndex((index + delta).clamp(0, games.length - 1));
+    final index = _activeIndex(games);
+    _moveSelectionTo(
+      (index + delta).clamp(0, games.length - 1),
+      extend: extend,
+    );
+  }
+
+  void _moveSelectionTo(int index, {bool extend = false}) {
+    final games = _games;
+    if (index < 0 || index >= games.length) return;
+    if (extend) {
+      widget.model.selectGameRange(games, games[index].id);
+    } else {
+      _selectIndex(index);
+    }
   }
 
   void _selectSource(SourceSelection selection) {
@@ -257,10 +287,21 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
                 .clamp(_sourceMinWidth, maxSourceWidth)
                 .toDouble();
             final games = _games;
-            final selectedIndex = _selectedIndex(games);
-            final selectedGameId = selectedIndex == -1
+            final selectedIndex = _activeIndex(games);
+            final activeGameId = selectedIndex == -1
                 ? null
                 : games[selectedIndex].id;
+            final visibleIds = games.map((game) => game.id).toSet();
+            final selectedGameIds = widget.model.selectedGameIds
+                .where(visibleIds.contains)
+                .toSet();
+            if (selectedGameIds.isEmpty && activeGameId != null) {
+              selectedGameIds.add(activeGameId);
+            }
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              widget.model.reconcileSelection(games);
+            });
             final emulatorNames = {
               for (final emulator in widget.model.emulators)
                 emulator.id: emulator.name,
@@ -301,14 +342,15 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
                         child: _buildMainPane(
                           games,
                           selectedIndex,
-                          selectedGameId,
+                          activeGameId,
+                          selectedGameIds,
                           emulatorNames,
                         ),
                       ),
                     ],
                   ),
                 ),
-                _buildStatusBar(games, selectedIndex),
+                _buildStatusBar(games, selectedGameIds.length),
               ],
             );
           },
@@ -320,7 +362,8 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
   Widget _buildMainPane(
     List<Game> games,
     int selectedIndex,
-    String? selectedGameId,
+    String? activeGameId,
+    Set<String> selectedGameIds,
     Map<String, String> emulatorNames,
   ) {
     return LayoutBuilder(
@@ -370,11 +413,16 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
               height: listHeight,
               child: GameListView(
                 games: games,
-                selectedGameId: selectedGameId,
+                selectedGameIds: selectedGameIds,
+                activeGameId: activeGameId,
                 emulatorNames: emulatorNames,
                 sortKey: widget.model.sortKey,
                 sortAscending: widget.model.sortAscending,
                 onSelect: (game) => _selectIndex(games.indexOf(game)),
+                onToggleSelect: (game) =>
+                    widget.model.toggleGameSelection(game.id, games),
+                onRangeSelect: (game) =>
+                    widget.model.selectGameRange(games, game.id),
                 onLaunch: _launch,
                 onSort: widget.model.toggleSort,
                 onContextMenu: _showContextMenu,
@@ -386,11 +434,11 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
     );
   }
 
-  Widget _buildStatusBar(List<Game> games, int selectedIndex) {
+  Widget _buildStatusBar(List<Game> games, int selectedCount) {
     final strings = AppStrings.of(context);
     final status = games.isEmpty
         ? strings.statusEmpty
-        : strings.statusSelection(games.length, selectedIndex);
+        : strings.statusSelection(games.length, selectedCount);
     // 幅 900px 未満ではソース一覧を畳むため、選択中のソース名をここでも示す。
     final sourceName = _sourceName;
     final statusText = sourceName == null ? status : '$sourceName  ·  $status';

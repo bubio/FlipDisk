@@ -52,7 +52,7 @@ void main() {
     await tester.tap(find.widgetWithText(MacButton, 'Close'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Drag and drop a ROM file here to add a game'),
+      find.text('Drag and drop ROM files or game packages here to add games'),
       findsOneWidget,
     );
   });

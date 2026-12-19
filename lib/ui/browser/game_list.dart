@@ -1,4 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/gestures.dart' show kPrimaryButton;
+import 'package:flutter/services.dart';
 
 import '../../i18n/app_strings.dart';
 import '../../models/game.dart';
@@ -13,22 +15,30 @@ class GameListView extends StatefulWidget {
   const GameListView({
     super.key,
     required this.games,
-    required this.selectedGameId,
+    required this.selectedGameIds,
+    required this.activeGameId,
     required this.emulatorNames,
     required this.sortKey,
     required this.sortAscending,
     required this.onSelect,
+    required this.onToggleSelect,
+    required this.onRangeSelect,
     required this.onLaunch,
     required this.onSort,
     required this.onContextMenu,
   });
 
   final List<Game> games;
-  final String? selectedGameId;
+  final Set<String> selectedGameIds;
+
+  /// フロー中央のゲーム。複数選択中は最後に操作した行がこれになる。
+  final String? activeGameId;
   final Map<String, String> emulatorNames;
   final GameSortKey sortKey;
   final bool sortAscending;
   final ValueChanged<Game> onSelect;
+  final ValueChanged<Game> onToggleSelect;
+  final ValueChanged<Game> onRangeSelect;
   final ValueChanged<Game> onLaunch;
   final ValueChanged<GameSortKey> onSort;
   final void Function(Game game, Offset globalPosition) onContextMenu;
@@ -45,7 +55,7 @@ class _GameListViewState extends State<GameListView> {
     super.initState();
     // 前回選択していたゲームが一覧の先頭付近に無くても見える位置で開く。
     final index = widget.games.indexWhere(
-      (game) => game.id == widget.selectedGameId,
+      (game) => game.id == widget.activeGameId,
     );
     if (index >= 0) _ensureVisible(index);
   }
@@ -54,16 +64,15 @@ class _GameListViewState extends State<GameListView> {
   void didUpdateWidget(covariant GameListView oldWidget) {
     super.didUpdateWidget(oldWidget);
     final index = widget.games.indexWhere(
-      (game) => game.id == widget.selectedGameId,
+      (game) => game.id == widget.activeGameId,
     );
     if (index < 0) return;
     final oldIndex = oldWidget.games.indexWhere(
-      (game) => game.id == oldWidget.selectedGameId,
+      (game) => game.id == oldWidget.activeGameId,
     );
     // 選択そのものが変わったときと、検索・ソートで選択行の位置が
     // 変わったときだけ追従する（単なる再描画でスクロールを奪わない）。
-    if (oldWidget.selectedGameId != widget.selectedGameId ||
-        oldIndex != index) {
+    if (oldWidget.activeGameId != widget.activeGameId || oldIndex != index) {
       _ensureVisible(index);
     }
   }
@@ -144,10 +153,13 @@ class _GameListViewState extends State<GameListView> {
                           key: ValueKey('game-row-${game.id}'),
                           game: game,
                           compact: compact,
-                          selected: game.id == widget.selectedGameId,
+                          selected: widget.selectedGameIds.contains(game.id),
+                          active: game.id == widget.activeGameId,
                           emulatorName:
                               widget.emulatorNames[game.emulatorId] ?? '—',
                           onSelect: () => widget.onSelect(game),
+                          onToggleSelect: () => widget.onToggleSelect(game),
+                          onRangeSelect: () => widget.onRangeSelect(game),
                           onLaunch: () => widget.onLaunch(game),
                           onContextMenu: (position) =>
                               widget.onContextMenu(game, position),
@@ -324,8 +336,11 @@ class _GameRow extends StatefulWidget {
     required this.game,
     required this.compact,
     required this.selected,
+    required this.active,
     required this.emulatorName,
     required this.onSelect,
+    required this.onToggleSelect,
+    required this.onRangeSelect,
     required this.onLaunch,
     required this.onContextMenu,
   });
@@ -333,8 +348,11 @@ class _GameRow extends StatefulWidget {
   final Game game;
   final bool compact;
   final bool selected;
+  final bool active;
   final String emulatorName;
   final VoidCallback onSelect;
+  final VoidCallback onToggleSelect;
+  final VoidCallback onRangeSelect;
   final VoidCallback onLaunch;
   final ValueChanged<Offset> onContextMenu;
 
@@ -374,8 +392,19 @@ class _GameRowState extends State<_GameRow> {
       onExit: (_) => setState(() => _hovered = false),
       child: Listener(
         // 単クリックは pointer down で即選択し、ダブルクリック起動の
-        // 認識待ちで選択が遅れないようにする。
-        onPointerDown: (_) => widget.onSelect(),
+        // 認識待ちで選択が遅れないようにする。Shift / Cmd / Ctrl は
+        // macOS 標準の複数選択に合わせる。
+        onPointerDown: (event) {
+          if ((event.buttons & kPrimaryButton) == 0) return;
+          final keyboard = HardwareKeyboard.instance;
+          if (keyboard.isShiftPressed) {
+            widget.onRangeSelect();
+          } else if (keyboard.isMetaPressed || keyboard.isControlPressed) {
+            widget.onToggleSelect();
+          } else {
+            widget.onSelect();
+          }
+        },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onDoubleTap: widget.onLaunch,
@@ -383,17 +412,24 @@ class _GameRowState extends State<_GameRow> {
               widget.onContextMenu(details.globalPosition),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            color: selected
-                ? CupertinoDynamicColor.resolve(
-                    CupertinoColors.activeBlue,
-                    context,
+            decoration: selected
+                ? BoxDecoration(
+                    color: CupertinoDynamicColor.resolve(
+                      CupertinoColors.activeBlue,
+                      context,
+                    ),
+                    border: widget.active && widget.selected
+                        ? Border.all(color: const Color(0xCCFFFFFF), width: 1)
+                        : null,
                   )
-                : _hovered
-                ? CupertinoDynamicColor.resolve(
-                    CupertinoColors.systemFill,
-                    context,
-                  )
-                : null,
+                : BoxDecoration(
+                    color: _hovered
+                        ? CupertinoDynamicColor.resolve(
+                            CupertinoColors.systemFill,
+                            context,
+                          )
+                        : null,
+                  ),
             child: Row(
               children: [
                 Expanded(

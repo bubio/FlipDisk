@@ -6,11 +6,14 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 
 import 'i18n/app_strings.dart';
 import 'library_model.dart';
+import 'services/package_import.dart';
 import 'services/window_state.dart';
 import 'ui/browser/library_browser_view.dart';
 import 'ui/common/mac_controls.dart';
 import 'ui/dialogs/bulk_import_dialog.dart';
+import 'ui/dialogs/export_dialog.dart';
 import 'ui/dialogs/game_dialog.dart';
+import 'ui/dialogs/import_dialog.dart';
 import 'ui/settings/settings_dialog.dart';
 
 Future<void> main() async {
@@ -100,7 +103,20 @@ class _LibraryViewState extends State<_LibraryView> {
     setState(() => _searchQuery = value);
   }
 
+  Future<void> _importPackages() {
+    return showImportDialogFromPicker(context: context, model: widget.model);
+  }
+
+  Future<void> _exportSelection() {
+    return showExportDialog(
+      context: context,
+      model: widget.model,
+      games: widget.model.selectedGames,
+    );
+  }
+
   Future<void> _handleDrop(DropDoneDetails details) async {
+    final packagePaths = <String>[];
     for (final file in details.files) {
       final path = file.path;
       // desktop_drop はフォルダも files に入れて渡してくるため、拡張子だけで
@@ -122,12 +138,23 @@ class _LibraryViewState extends State<_LibraryView> {
         }
         continue;
       }
+      if (extension == 'zip' && await isGamePackageFile(path)) {
+        packagePaths.add(path);
+        continue;
+      }
       if (!mounted) return;
       await showGameDialog(
         context: context,
         model: widget.model,
         initialRomPath: path,
         initialTitle: _basenameWithoutExtension(path),
+      );
+    }
+    if (packagePaths.isNotEmpty && mounted) {
+      await showImportDialog(
+        context: context,
+        model: widget.model,
+        packagePaths: packagePaths,
       );
     }
   }
@@ -146,6 +173,16 @@ class _LibraryViewState extends State<_LibraryView> {
               onChanged: _handleSearchChanged,
             ),
             actions: [
+              MacIconButton(
+                icon: CupertinoIcons.square_arrow_down,
+                semanticLabel: strings.importGames,
+                onPressed: _importPackages,
+              ),
+              MacIconButton(
+                icon: CupertinoIcons.share,
+                semanticLabel: strings.exportGames,
+                onPressed: _exportSelection,
+              ),
               MacIconButton(
                 icon: CupertinoIcons.settings,
                 semanticLabel: strings.settingsSemantic,

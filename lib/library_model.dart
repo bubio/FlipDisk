@@ -21,11 +21,29 @@ const _uuid = Uuid();
 /// アプリ全体の状態を保持する ChangeNotifier。変更のたびに即時保存する
 /// （仕様書 §6.3）。
 class LibraryModel extends ChangeNotifier {
-  LibraryModel._(this._paths, this._store, this._data);
+  LibraryModel._(this._paths, this._store, this._data) {
+    final selected = _data.selectedGameId;
+    if (selected != null) {
+      _selectedGameIds.add(selected);
+      _activeGameId = selected;
+      _anchorGameId = selected;
+    }
+  }
 
   final AppPaths _paths;
   final LibraryStore _store;
   final LibraryData _data;
+
+  /// 一覧の複数選択状態。リード（フローの中央）とシフト選択の起点も持つ。
+  /// 保存するのは最後に明示的に選んだゲームだけ（`library.json` の
+  /// `selectedGameId`）。
+  final Set<String> _selectedGameIds = {};
+  String? _activeGameId;
+  String? _anchorGameId;
+
+  /// 絞り込みで選択が隠れたときに先頭を仮選択している状態。
+  /// 元の選択が再び表示されたら復元する。
+  bool _selectionIsFallback = false;
 
   static Future<LibraryModel> load() async {
     return loadFrom(
@@ -58,7 +76,14 @@ class LibraryModel extends ChangeNotifier {
 
   AppPaths get paths => _paths;
   List<Emulator> get emulators => List.unmodifiable(_data.emulators);
-  String? get selectedGameId => _data.selectedGameId;
+
+  /// フローの中央に表示する選択ゲーム。
+  String? get selectedGameId => _activeGameId;
+  Set<String> get selectedGameIds => Set.unmodifiable(_selectedGameIds);
+  List<Game> get selectedGames => List.unmodifiable(
+    games.where((game) => _selectedGameIds.contains(game.id)),
+  );
+  bool isGameSelected(String id) => _selectedGameIds.contains(id);
   GameSortKey get sortKey => _data.sortKey;
   bool get sortAscending => _data.sortAscending;
   bool get soundEnabled => _data.soundEnabled;
@@ -199,6 +224,8 @@ class LibraryModel extends ChangeNotifier {
     int? releaseYear,
     int? releaseMonth,
     String? overview,
+    DateTime? lastPlayedAt,
+    String? coverImage,
   }) async {
     final game = Game(
       id: _uuid.v4(),
@@ -211,6 +238,8 @@ class LibraryModel extends ChangeNotifier {
       releaseYear: releaseYear,
       releaseMonth: releaseMonth,
       overview: overview,
+      lastPlayedAt: lastPlayedAt,
+      coverImage: coverImage,
     );
     _data.games.add(game);
     await _persist();
@@ -269,9 +298,18 @@ class LibraryModel extends ChangeNotifier {
       }
     }
     _data.games.removeAt(index);
-    if (_data.selectedGameId == id) {
-      _data.selectedGameId = null;
+    _selectedGameIds.remove(id);
+    if (_anchorGameId == id) {
+      _anchorGameId = _selectedGameIds.isEmpty ? null : _activeGameId;
     }
+    if (_activeGameId == id) {
+      _activeGameId = _selectedGameIds.isEmpty ? null : _selectedGameIds.last;
+      _anchorGameId = _activeGameId;
+    }
+    if (_data.selectedGameId == id) {
+      _data.selectedGameId = _activeGameId;
+    }
+    _selectionIsFallback = false;
     await _persist();
   }
 
@@ -300,11 +338,223 @@ class LibraryModel extends ChangeNotifier {
     await _persist();
   }
 
+  /// 1 件だけを選択する。複数選択は解除される。
   /// 選択位置はメモリ上のみ更新し、保存はアプリ終了時にまとめて行う
   /// （キー連打のたびに library.json 全体を書き直さないため）。
   Future<void> setSelectedGameId(String? id) async {
-    if (_data.selectedGameId == id) return;
+    if (id == null) {
+      if (_selectedGameIds.isEmpty &&
+          _activeGameId == null &&
+          _anchorGameId == null &&
+          _data.selectedGameId == null) {
+        return;
+      }
+      _selectedGameIds.clear();
+      _activeGameId = null;
+      _anchorGameId = null;
+      _selectionIsFallback = false;
+      _data.selectedGameId = null;
+      notifyListeners();
+      return;
+    }
+    final unchanged =
+        _selectedGameIds.length == 1 &&
+        _selectedGameIds.contains(id) &&
+        _activeGameId == id &&
+        _anchorGameId == id &&
+        !_selectionIsFallback &&
+        _data.selectedGameId == id;
+    if (unchanged) return;
+    _selectedGameIds
+      ..clear()
+      ..add(id);
+    _activeGameId = id;
+    _anchorGameId = id;
+    _selectionIsFallback = false;
     _data.selectedGameId = id;
+    notifyListeners();
+  }
+
+  /// Cmd / Ctrl + クリック: 1 件の選択を切り替える。
+  /// すべて外れてしまう場合だけは、選択を空にせずそのまま残す。
+  Future<void> toggleGameSelection(String id, List<Game> visibleGames) async {
+    if (!_selectedGameIds.contains(id)) {
+      _selectedGameIds.add(id);
+      _activeGameId = id;
+      _anchorGameId = id;
+      _selectionIsFallback = false;
+      _data.selectedGameId = id;
+      notifyListeners();
+      return;
+    }
+    if (_selectedGameIds.length <= 1) return;
+    _selectedGameIds.remove(id);
+    _selectionIsFallback = false;
+    if (_activeGameId == id) {
+      _activeGameId =
+          _neighborSelectedId(visibleGames, id) ?? _selectedGameIds.last;
+      _data.selectedGameId = _activeGameId;
+    }
+    if (_anchorGameId == id) {
+      _anchorGameId = _activeGameId;
+    }
+    notifyListeners();
+  }
+
+  String? _neighborSelectedId(List<Game> visibleGames, String removedId) {
+    final index = visibleGames.indexWhere((game) => game.id == removedId);
+    if (index == -1) return null;
+    for (var i = index - 1; i >= 0; i--) {
+      if (_selectedGameIds.contains(visibleGames[i].id)) {
+        return visibleGames[i].id;
+      }
+    }
+    for (var i = index + 1; i < visibleGames.length; i++) {
+      if (_selectedGameIds.contains(visibleGames[i].id)) {
+        return visibleGames[i].id;
+      }
+    }
+    return null;
+  }
+
+  /// Shift + クリック: 起点（アンカー）から [id] までを連続選択する。
+  Future<void> selectGameRange(List<Game> visibleGames, String id) async {
+    final clickedIndex = visibleGames.indexWhere((game) => game.id == id);
+    if (clickedIndex == -1) return;
+    var anchorIndex = visibleGames.indexWhere(
+      (game) => game.id == _anchorGameId,
+    );
+    if (anchorIndex == -1) {
+      anchorIndex = visibleGames.indexWhere((game) => game.id == _activeGameId);
+    }
+    if (anchorIndex == -1) anchorIndex = clickedIndex;
+    _anchorGameId = visibleGames[anchorIndex].id;
+    final start = anchorIndex < clickedIndex ? anchorIndex : clickedIndex;
+    final end = anchorIndex > clickedIndex ? anchorIndex : clickedIndex;
+    final nextIds = visibleGames
+        .sublist(start, end + 1)
+        .map((game) => game.id)
+        .toSet();
+    final unchanged =
+        !_selectionIsFallback &&
+        _activeGameId == id &&
+        _selectedGameIds.length == nextIds.length &&
+        _selectedGameIds.containsAll(nextIds);
+    if (unchanged) return;
+    _selectedGameIds
+      ..clear()
+      ..addAll(nextIds);
+    _activeGameId = id;
+    _selectionIsFallback = false;
+    _data.selectedGameId = id;
+    notifyListeners();
+  }
+
+  /// 表示中のゲームをすべて選択する（Cmd / Ctrl + A）。
+  Future<void> selectAllGames(List<Game> visibleGames) async {
+    if (visibleGames.isEmpty) return;
+    final nextIds = visibleGames.map((game) => game.id).toSet();
+    final nextActive = _activeGameId != null && nextIds.contains(_activeGameId)
+        ? _activeGameId!
+        : visibleGames.first.id;
+    final nextAnchor = _anchorGameId != null && nextIds.contains(_anchorGameId)
+        ? _anchorGameId!
+        : nextActive;
+    final unchanged =
+        !_selectionIsFallback &&
+        _activeGameId == nextActive &&
+        _anchorGameId == nextAnchor &&
+        _selectedGameIds.length == nextIds.length &&
+        _selectedGameIds.containsAll(nextIds);
+    if (unchanged) return;
+    _selectedGameIds
+      ..clear()
+      ..addAll(nextIds);
+    _activeGameId = nextActive;
+    _anchorGameId = nextAnchor;
+    _selectionIsFallback = false;
+    _data.selectedGameId = nextActive;
+    notifyListeners();
+  }
+
+  /// 絞り込み・検索・並び替えの結果に選択を合わせる。
+  /// 選択が結果から消えたときは、保存済みの選択が戻ってきていれば復元し、
+  /// そうでなければ先頭を仮選択する。
+  Future<void> reconcileSelection(List<Game> visibleGames) async {
+    if (visibleGames.isEmpty) {
+      if (_selectedGameIds.isEmpty &&
+          _activeGameId == null &&
+          _anchorGameId == null &&
+          !_selectionIsFallback) {
+        return;
+      }
+      _selectedGameIds.clear();
+      _activeGameId = null;
+      _anchorGameId = null;
+      _selectionIsFallback = false;
+      notifyListeners();
+      return;
+    }
+
+    final visibleIds = visibleGames.map((game) => game.id).toSet();
+    if (_selectionIsFallback) {
+      final persisted = _data.selectedGameId;
+      if (persisted != null && visibleIds.contains(persisted)) {
+        _selectedGameIds
+          ..clear()
+          ..add(persisted);
+        _activeGameId = persisted;
+        _anchorGameId = persisted;
+        _selectionIsFallback = false;
+        notifyListeners();
+        return;
+      }
+      final stillVisible =
+          _selectedGameIds.isNotEmpty &&
+          _selectedGameIds.every(visibleIds.contains) &&
+          _activeGameId != null &&
+          visibleIds.contains(_activeGameId);
+      if (!stillVisible) {
+        final firstId = visibleGames.first.id;
+        _selectedGameIds
+          ..clear()
+          ..add(firstId);
+        _activeGameId = firstId;
+        _anchorGameId = firstId;
+        notifyListeners();
+      }
+      return;
+    }
+
+    final nextSelected = _selectedGameIds.where(visibleIds.contains).toSet();
+    if (nextSelected.isEmpty) {
+      final persisted = _data.selectedGameId;
+      if (persisted != null && visibleIds.contains(persisted)) {
+        nextSelected.add(persisted);
+      } else {
+        nextSelected.add(visibleGames.first.id);
+        _selectionIsFallback = true;
+      }
+    }
+    final nextActive = nextSelected.contains(_activeGameId)
+        ? _activeGameId!
+        : nextSelected.contains(_data.selectedGameId)
+        ? _data.selectedGameId!
+        : visibleGames.firstWhere((game) => nextSelected.contains(game.id)).id;
+    final nextAnchor = nextSelected.contains(_anchorGameId)
+        ? _anchorGameId!
+        : nextActive;
+    final unchanged =
+        _selectedGameIds.length == nextSelected.length &&
+        _selectedGameIds.containsAll(nextSelected) &&
+        _activeGameId == nextActive &&
+        _anchorGameId == nextAnchor;
+    if (unchanged) return;
+    _selectedGameIds
+      ..clear()
+      ..addAll(nextSelected);
+    _activeGameId = nextActive;
+    _anchorGameId = nextAnchor;
     notifyListeners();
   }
 
