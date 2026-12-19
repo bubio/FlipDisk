@@ -14,9 +14,22 @@ import 'services/app_paths.dart';
 import 'services/default_emulator.dart';
 import 'services/launcher.dart' as launcher;
 import 'services/library_store.dart';
+import 'services/rom_path.dart';
 import 'services/search.dart';
 
 const _uuid = Uuid();
+
+/// 同じ ROM Path が既に登録されているときに [LibraryModel.addGame] /
+/// [LibraryModel.updateGame] が投げる例外。エミュレーターが違っていても
+/// 重複とみなす（同じ ROM Path は同じゲーム）。
+class DuplicateRomPathException implements Exception {
+  const DuplicateRomPathException(this.existing);
+
+  final Game existing;
+
+  @override
+  String toString() => 'DuplicateRomPathException: ${existing.romPath}';
+}
 
 /// アプリ全体の状態を保持する ChangeNotifier。変更のたびに即時保存する
 /// （仕様書 §6.3）。
@@ -182,6 +195,18 @@ class LibraryModel extends ChangeNotifier {
     return null;
   }
 
+  /// [romPath] と同じファイルを指す既存ゲームを返す（無ければ null）。
+  /// [excludingGameId] は編集時に自分自身を除外するために使う。
+  Game? findGameByRomPath(String romPath, {String? excludingGameId}) {
+    final key = romPathIdentity(romPath);
+    if (key.isEmpty) return null;
+    for (final game in _data.games) {
+      if (game.id == excludingGameId) continue;
+      if (romPathIdentity(game.romPath) == key) return game;
+    }
+    return null;
+  }
+
   Future<Emulator> addEmulator({
     required String name,
     required String executable,
@@ -227,6 +252,10 @@ class LibraryModel extends ChangeNotifier {
     DateTime? lastPlayedAt,
     String? coverImage,
   }) async {
+    final duplicate = findGameByRomPath(romPath);
+    if (duplicate != null) {
+      throw DuplicateRomPathException(duplicate);
+    }
     final game = Game(
       id: _uuid.v4(),
       title: title,
@@ -246,19 +275,21 @@ class LibraryModel extends ChangeNotifier {
     return game;
   }
 
-  /// フォルダ一括取込用の一括追加（仕様書 §4.1.2）。既登録の romPath（完全一致）は
-  /// スキップする。追加が 1 件も無い場合を除き、`_persist()` は最後に 1 回だけ呼ぶ
-  /// （→ 開発計画書 §2 注意点 12）。
+  /// フォルダ一括取込用の一括追加（仕様書 §4.1.2）。既登録の romPath
+  /// （正規化した絶対パスが一致）はスキップする。追加が 1 件も無い場合を除き、
+  /// `_persist()` は最後に 1 回だけ呼ぶ（→ 開発計画書 §2 注意点 12）。
   Future<({int added, int skipped})> addGames({
     required String emulatorId,
     required List<({String title, String romPath, Map<String, String> params})>
     entries,
   }) async {
-    final existingPaths = _data.games.map((g) => g.romPath).toSet();
+    final existingPaths = _data.games
+        .map((g) => romPathIdentity(g.romPath))
+        .toSet();
     var added = 0;
     var skipped = 0;
     for (final entry in entries) {
-      if (!existingPaths.add(entry.romPath)) {
+      if (!existingPaths.add(romPathIdentity(entry.romPath))) {
         skipped++;
         continue;
       }
@@ -282,6 +313,10 @@ class LibraryModel extends ChangeNotifier {
   Future<void> updateGame(Game game) async {
     final index = _data.games.indexWhere((g) => g.id == game.id);
     if (index == -1) return;
+    final duplicate = findGameByRomPath(game.romPath, excludingGameId: game.id);
+    if (duplicate != null) {
+      throw DuplicateRomPathException(duplicate);
+    }
     _data.games[index] = game;
     await _persist();
   }

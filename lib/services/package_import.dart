@@ -22,6 +22,7 @@ enum PackageImportFailureReason {
   missingCover,
   invalidD88,
   outputWriteFailed,
+  alreadyRegistered,
 }
 
 /// インポート失敗。UI 側で理由とパスを表示する。

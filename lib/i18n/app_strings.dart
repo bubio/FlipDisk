@@ -107,6 +107,9 @@ class AppStrings {
   String get editGameTitle => isJapanese ? 'ゲームを編集' : 'Edit Game';
   String get titleField => isJapanese ? 'タイトル' : 'Title';
   String get romPathField => isJapanese ? 'ROM パス' : 'ROM Path';
+  String duplicateRomPathError(String title) => isJapanese
+      ? 'この ROM は「$title」として既に登録されています'
+      : 'This ROM is already registered as "$title".';
   String get emulatorField => isJapanese ? 'エミュレータ' : 'Emulator';
   String get publisherField => isJapanese ? '発売元' : 'Publisher';
   String get genreField => isJapanese ? 'ジャンル' : 'Genre';
@@ -200,6 +203,8 @@ class AppStrings {
       isJapanese ? 'D88 ファイルとして読み取れません' : 'Not a readable D88 file';
   String get importFailureWriteFailed =>
       isJapanese ? '保存に失敗しました' : 'Failed to save the import';
+  String get importFailureAlreadyRegistered =>
+      isJapanese ? '既に登録されています' : 'Already registered';
 
   // エクスポート（ゲームパッケージ）
   String get exportGames => isJapanese ? 'エクスポート' : 'Export';
