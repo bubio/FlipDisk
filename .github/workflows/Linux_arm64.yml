@@ -54,7 +54,7 @@ jobs:
       - name: Create .desktop file
         run: |
           mkdir -p packaging
-          cat > packaging/flipdisk.desktop << 'DESKTOP'
+          cat > packaging/com.bubio.flipdisk.desktop << 'DESKTOP'
           [Desktop Entry]
           Type=Application
           Name=FlipDisk
@@ -71,12 +71,13 @@ jobs:
           VERSION=${{ steps.version.outputs.version }}
           PKG=packaging/deb
 
-          mkdir -p $PKG/DEBIAN $PKG/usr/lib/flipdisk $PKG/usr/bin $PKG/usr/share/applications $PKG/usr/share/pixmaps
+          mkdir -p $PKG/DEBIAN $PKG/usr/lib/flipdisk $PKG/usr/bin $PKG/usr/share/applications $PKG/usr/share/metainfo $PKG/usr/share/pixmaps
 
           cp -r $BUNDLE_DIR/* $PKG/usr/lib/flipdisk/
           chmod 755 $PKG/usr/lib/flipdisk/flipdisk
           ln -sf /usr/lib/flipdisk/flipdisk $PKG/usr/bin/flipdisk
-          cp packaging/flipdisk.desktop $PKG/usr/share/applications/
+          cp packaging/com.bubio.flipdisk.desktop $PKG/usr/share/applications/
+          cp linux/com.bubio.flipdisk.appdata.xml $PKG/usr/share/metainfo/
           cp macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_512.png $PKG/usr/share/pixmaps/flipdisk.png
 
           cat > $PKG/DEBIAN/control << CTRL
@@ -120,7 +121,9 @@ jobs:
           mkdir -p %{buildroot}/usr/bin
           ln -sf /usr/lib/flipdisk/flipdisk %{buildroot}/usr/bin/flipdisk
           mkdir -p %{buildroot}/usr/share/applications
-          cp $(pwd)/packaging/flipdisk.desktop %{buildroot}/usr/share/applications/
+          cp $(pwd)/packaging/com.bubio.flipdisk.desktop %{buildroot}/usr/share/applications/
+          mkdir -p %{buildroot}/usr/share/metainfo
+          cp $(pwd)/linux/com.bubio.flipdisk.appdata.xml %{buildroot}/usr/share/metainfo/
           mkdir -p %{buildroot}/usr/share/pixmaps
           cp $(pwd)/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_512.png %{buildroot}/usr/share/pixmaps/flipdisk.png
 
@@ -128,7 +131,8 @@ jobs:
           %defattr(-,root,root)
           /usr/lib/flipdisk
           /usr/bin/flipdisk
-          /usr/share/applications/flipdisk.desktop
+          /usr/share/applications/com.bubio.flipdisk.desktop
+          /usr/share/metainfo/com.bubio.flipdisk.appdata.xml
           /usr/share/pixmaps/flipdisk.png
           SPEC
 
@@ -143,10 +147,10 @@ jobs:
           chmod +x appimagetool
 
           APPDIR=FlipDisk.AppDir
-          mkdir -p $APPDIR/usr/bin
+          mkdir -p $APPDIR/usr/bin $APPDIR/usr/share/metainfo
           cp -r $BUNDLE_DIR/* $APPDIR/usr/bin/
 
-          cat > $APPDIR/flipdisk.desktop << 'DESKTOP'
+          cat > $APPDIR/com.bubio.flipdisk.desktop << 'DESKTOP'
           [Desktop Entry]
           Type=Application
           Name=FlipDisk
@@ -157,6 +161,7 @@ jobs:
           Terminal=false
           DESKTOP
 
+          cp linux/com.bubio.flipdisk.appdata.xml $APPDIR/usr/share/metainfo/
           cp macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_512.png $APPDIR/flipdisk.png
 
           cat > $APPDIR/AppRun << 'APPRUN'
