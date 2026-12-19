@@ -129,25 +129,29 @@ class _CaseFlowViewState extends State<CaseFlowView>
 
   /// 効果音は実際にめくったときだけ遅延生成する（テスト環境など、
   /// オーディオが無い環境でも起動・表示を妨げないため）。
+  /// キーリピートやドラッグで連打されても、[_flipSoundInterval] より短い間隔では
+  /// 鳴らさない（低レイテンシのプレイヤーに play() を連打すると止まるため）。
   Future<void> _playFlipSound() async {
     if (!widget.model.soundEnabled) return;
+    final now = DateTime.now();
+    final last = _lastFlipSoundAt;
+    if (last != null && now.difference(last) < _flipSoundInterval) return;
+    _lastFlipSoundAt = now;
     try {
       final player = _flipPlayer ??= AudioPlayer()
         ..setPlayerMode(PlayerMode.lowLatency);
       await player.play(AssetSource('sounds/flip.wav'));
     } catch (_) {
-      // 効果音が再生できない環境でも操作は継続する。
+      // 効果音が再生できない環境でも操作は継続する。止まったプレイヤーを
+      // 引きずらないよう、次回は作り直す。
+      final broken = _flipPlayer;
+      _flipPlayer = null;
+      unawaited(broken?.dispose().catchError((_) {}) ?? Future<void>.value());
     }
   }
 
-  /// ドラッグ中はカードを跨ぐたびに鳴らす。速いドラッグで連打しないよう間引く。
-  void _playFlipTick() {
-    final now = DateTime.now();
-    final last = _lastFlipSoundAt;
-    if (last != null && now.difference(last) < _flipSoundInterval) return;
-    _lastFlipSoundAt = now;
-    unawaited(_playFlipSound());
-  }
+  /// ドラッグ中はカードを跨ぐたびに鳴らす（間引きは [_playFlipSound] 側）。
+  void _playFlipTick() => unawaited(_playFlipSound());
 
   /// [target] へ現在位置から補間するめくりアニメーションを開始する（仕様書 §5.2）。
   /// 連打時はアニメーション完了を待たず現在位置から新しい目標へ追従する。
