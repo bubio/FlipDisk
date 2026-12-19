@@ -21,6 +21,22 @@ void main() {
       expect(matchesQuery('Ys III', 'xanadu'), isFalse);
     });
 
+    test('濁点が分離した（NFD の）タイトルにも合成済みのクエリでヒットする', () {
+      // macOS のファイル名由来: カ + U+3099 + ン + タ + U+3099 + ム
+      const nfd = 'Z\u30AB\u3099\u30F3\u30BF\u3099\u30E0';
+      expect(matchesQuery(nfd, 'ガンダム'), isTrue);
+      expect(matchesQuery(nfd, 'がんだむ'), isTrue);
+      expect(matchesQuery('ハ\u309Aンダ', 'パンダ'), isTrue);
+      expect(matchesQuery('ウ\u3099ァルキリー', 'ヴァルキリー'), isTrue);
+    });
+
+    test('半角カタカナ・全角英数でもヒットする', () {
+      expect(matchesQuery('ｶﾞﾝﾀﾞﾑ ﾀｸﾃｨｶﾙ', 'ガンダム'), isTrue);
+      expect(matchesQuery('ガンダム', 'ｶﾞﾝﾀﾞﾑ'), isTrue);
+      expect(matchesQuery('ＺガンダムＸ', 'zガンダムx'), isTrue);
+      expect(matchesQuery('A　B', 'a b'), isTrue);
+    });
+
     test('カタカナのクエリでひらがなタイトルにヒットする', () {
       expect(matchesQuery('ざなどぅ', 'ザナドゥ'), isTrue);
     });
