@@ -10,6 +10,7 @@ import '../../services/search.dart';
 import '../common/mac_controls.dart';
 import '../common/mac_menu.dart';
 import '../detail/game_detail_view.dart';
+import '../dialogs/bulk_edit_dialog.dart';
 import '../dialogs/error_dialog.dart';
 import '../dialogs/export_dialog.dart';
 import '../dialogs/game_dialog.dart';
@@ -176,6 +177,12 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
         model: widget.model,
         games: widget.model.selectedGames,
       );
+    } else if (selected == 'edit' && widget.model.selectedGames.length > 1) {
+      await showBulkEditDialog(
+        context: context,
+        model: widget.model,
+        games: widget.model.selectedGames,
+      );
     } else if (selected == 'edit') {
       await showGameDialog(
         context: context,
@@ -183,7 +190,12 @@ class _LibraryBrowserViewState extends State<LibraryBrowserView> {
         existingGame: game,
       );
     } else if (selected == 'delete') {
-      await confirmAndDeleteGame(context, widget.model, game);
+      final targets = widget.model.selectedGames;
+      if (targets.length > 1) {
+        await confirmAndDeleteGames(context, widget.model, targets);
+      } else {
+        await confirmAndDeleteGame(context, widget.model, game);
+      }
     }
   }
 

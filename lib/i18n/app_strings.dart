@@ -124,6 +124,13 @@ class AppStrings {
   String get imageFileType => isJapanese ? '画像' : 'Images';
   String get launchParamsSection =>
       isJapanese ? '起動パラメータ' : 'Launch Parameters';
+  String bulkEditTitle(int count) =>
+      isJapanese ? '$count 件のゲームを編集' : 'Edit $count Games';
+  String get bulkEditHint => isJapanese
+      ? '変更する項目にチェックを入れてください。チェックのない項目は変更されません。'
+      : 'Check the fields to change. Unchecked fields are left as they are.';
+  String get bulkEditMixedValues => isJapanese ? '複数の値' : 'Multiple values';
+  String get bulkEditing => isJapanese ? 'ゲームを更新中…' : 'Updating Games…';
   String get bankNone => isJapanese ? 'なし（空）' : 'None (empty)';
 
   // エミュレータ管理
