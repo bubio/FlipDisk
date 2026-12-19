@@ -147,10 +147,10 @@ jobs:
           chmod +x appimagetool
 
           APPDIR=FlipDisk.AppDir
-          mkdir -p $APPDIR/usr/bin $APPDIR/usr/share/metainfo
+          mkdir -p $APPDIR/usr/bin $APPDIR/usr/share/applications $APPDIR/usr/share/metainfo
           cp -r $BUNDLE_DIR/* $APPDIR/usr/bin/
 
-          cat > $APPDIR/com.bubio.flipdisk.desktop << 'DESKTOP'
+          cat > $APPDIR/usr/share/applications/com.bubio.flipdisk.desktop << 'DESKTOP'
           [Desktop Entry]
           Type=Application
           Name=FlipDisk
@@ -161,6 +161,7 @@ jobs:
           Terminal=false
           DESKTOP
 
+          ln -s usr/share/applications/com.bubio.flipdisk.desktop $APPDIR/com.bubio.flipdisk.desktop
           cp linux/com.bubio.flipdisk.appdata.xml $APPDIR/usr/share/metainfo/
           cp macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_512.png $APPDIR/flipdisk.png
 
