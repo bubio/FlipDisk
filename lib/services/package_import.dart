@@ -54,6 +54,7 @@ class PackageMetadata {
     this.releaseMonth,
     this.genre,
     this.description,
+    this.lastPlayedAt,
     this.cover,
     this.machine = const PackageMachine(),
   });
@@ -65,6 +66,7 @@ class PackageMetadata {
   final int? releaseMonth;
   final String? genre;
   final String? description;
+  final DateTime? lastPlayedAt;
   final String? cover;
   final PackageMachine machine;
 }
@@ -98,6 +100,7 @@ const _knownTomlKeys = {
   'releaseMonth',
   'genre',
   'description',
+  'lastPlayedAt',
   'cover',
   'machine.boot',
   'machine.clock',
@@ -405,6 +408,27 @@ PackageMetadata _parseMetaToml(String text, String path) {
     return value;
   }
 
+  DateTime? optionalDateTime(String key) {
+    final value = map[key];
+    if (value == null) return null;
+    if (value is! String) {
+      throw PackageImportException(
+        PackageImportFailureReason.invalidMeta,
+        path,
+      );
+    }
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    final parsed = DateTime.tryParse(trimmed);
+    if (parsed == null) {
+      throw PackageImportException(
+        PackageImportFailureReason.invalidMeta,
+        path,
+      );
+    }
+    return parsed.toLocal();
+  }
+
   String? boot;
   final bootValue = map['machine.boot'];
   if (bootValue is String && _bootValues.contains(bootValue)) {
@@ -430,6 +454,7 @@ PackageMetadata _parseMetaToml(String text, String path) {
     releaseMonth: optionalInt('releaseMonth'),
     genre: optionalString('genre'),
     description: optionalString('description'),
+    lastPlayedAt: optionalDateTime('lastPlayedAt'),
     cover: optionalString('cover'),
     machine: PackageMachine(boot: boot, clock: clock, extram: extram),
   );

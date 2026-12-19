@@ -124,6 +124,7 @@ class _ImportDialogState extends State<_ImportDialog> {
           releaseYear: package.metadata.releaseYear,
           releaseMonth: package.metadata.releaseMonth,
           overview: package.metadata.description,
+          lastPlayedAt: package.metadata.lastPlayedAt,
           coverImage: coverImage,
         );
         succeeded.add(package.metadata.title);

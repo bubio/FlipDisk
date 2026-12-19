@@ -135,6 +135,7 @@ void main() {
       releaseYear: 1987,
       releaseMonth: 6,
       overview: 'Line1\nLine2 \\ end',
+      lastPlayedAt: DateTime.utc(2026, 12, 19, 6, 57, 3),
       params: {'system': 'V1S', 'clock': '8', 'extram': '1'},
     );
 
@@ -160,6 +161,7 @@ void main() {
       'releaseMonth = 6\n'
       'genre = "RPG"\n'
       'description = "Line1\\nLine2 \\\\ end"\n'
+      'lastPlayedAt = "2026-12-19T06:57:03.000Z"\n'
       'cover = "cover.png"\n'
       '\n'
       '[machine]\n'

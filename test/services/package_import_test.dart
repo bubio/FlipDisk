@@ -130,6 +130,7 @@ void main() {
       releaseYear: 1987,
       releaseMonth: 6,
       overview: 'Line1\nLine2 \\ end',
+      lastPlayedAt: DateTime.utc(2026, 12, 19, 6, 57, 3),
       params: {'system': 'V1S', 'clock': '8', 'extram': '1'},
     );
     final outputDir = Directory('${tempDir.path}/out');
@@ -149,6 +150,10 @@ void main() {
     expect(package.metadata.releaseYear, 1987);
     expect(package.metadata.releaseMonth, 6);
     expect(package.metadata.description, 'Line1\nLine2 \\ end');
+    expect(
+      package.metadata.lastPlayedAt?.toUtc(),
+      DateTime.utc(2026, 12, 19, 6, 57, 3),
+    );
     expect(package.metadata.cover, 'cover.png');
     expect(package.metadata.machine.boot, 'n88-v1s');
     expect(package.metadata.machine.clock, 8);
@@ -394,6 +399,12 @@ void main() {
     await expectInvalidMeta('schemaVersion = 1\ntitle = "X"\nmaker = 3\n');
     await expectInvalidMeta(
       'schemaVersion = 1\ntitle = "X"\nreleaseYear = "1985"\n',
+    );
+    await expectInvalidMeta(
+      'schemaVersion = 1\ntitle = "X"\nlastPlayedAt = 123\n',
+    );
+    await expectInvalidMeta(
+      'schemaVersion = 1\ntitle = "X"\nlastPlayedAt = "not-a-date"\n',
     );
     await expectInvalidMeta('schemaVersion = 1\ntitle = "Unclosed\n');
     await expectInvalidMeta(

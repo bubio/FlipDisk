@@ -125,6 +125,7 @@ void main() {
                 'releaseMonth = 11\n'
                 'genre = "Action"\n'
                 'description = "Imported overview"\n'
+                'lastPlayedAt = "2026-12-19T06:57:03.000Z"\n'
                 'cover = "cover.png"\n'
                 '\n'
                 '[machine]\n'
@@ -202,6 +203,7 @@ void main() {
     expect(game.releaseYear, 1988);
     expect(game.releaseMonth, 11);
     expect(game.overview, 'Imported overview');
+    expect(game.lastPlayedAt?.toUtc(), DateTime.utc(2026, 12, 19, 6, 57, 3));
     expect(game.emulatorId, other.id);
     expect(game.params, isEmpty);
     // ゲーム本体は選択した ZIP ファイルそのものを登録する。
@@ -288,6 +290,7 @@ void main() {
     expect(find.text('1 件をインポートしました'), findsOneWidget);
     final game = model.games.single;
     expect(game.emulatorId, xm8.id);
+    expect(game.lastPlayedAt, isNull);
     expect(game.params, {
       'system': 'V1S',
       'clock': '8',

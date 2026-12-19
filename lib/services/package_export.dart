@@ -112,6 +112,12 @@ String buildMetaToml({
   if (description != null && description.isNotEmpty) {
     lines.add('description = ${_tomlString(description)}');
   }
+  final lastPlayedAt = game.lastPlayedAt;
+  if (lastPlayedAt != null) {
+    lines.add(
+      'lastPlayedAt = ${_tomlString(lastPlayedAt.toUtc().toIso8601String())}',
+    );
+  }
   if (coverFileName != null) {
     lines.add('cover = ${_tomlString(coverFileName)}');
   }

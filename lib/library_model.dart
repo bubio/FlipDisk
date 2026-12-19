@@ -224,6 +224,7 @@ class LibraryModel extends ChangeNotifier {
     int? releaseYear,
     int? releaseMonth,
     String? overview,
+    DateTime? lastPlayedAt,
     String? coverImage,
   }) async {
     final game = Game(
@@ -237,6 +238,7 @@ class LibraryModel extends ChangeNotifier {
       releaseYear: releaseYear,
       releaseMonth: releaseMonth,
       overview: overview,
+      lastPlayedAt: lastPlayedAt,
       coverImage: coverImage,
     );
     _data.games.add(game);
